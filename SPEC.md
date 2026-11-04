@@ -537,6 +537,22 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
     deduplicates and gzips new snapshots and prunes by the same two limits
 - WhatsApp ingest buffer flush service - background timer that flushes pending message groups when the grouping window expires
 
+### SQLite write-failure diagnostics
+- When a command fails with SQLite error 8 (`SQLITE_READONLY`, "attempt to write a readonly
+  database"), the app logs one diagnostic snapshot at Error level and changes no behaviour: the
+  exception still propagates exactly as before. The same symptom has had different causes
+  (full disk, stale handle), and a restart destroys the evidence, so the state is captured at the
+  moment of failure.
+- The snapshot contains: primary and extended SQLite error code; process uptime and user;
+  free and total space on the database volume; existence, size, mtime and unix mode of `app.db`,
+  `-wal`, `-shm` and `-journal`; the result of a non-modifying read-write open probe of `app.db`;
+  this process's open file descriptors on the database files with their access mode
+  (read-only/read-write) and whether the target is `(deleted)`; the database mount's options
+  (`rw`/`ro`); and the file count and total size of `Backups/`.
+- It never contains SQL parameters or any case content.
+- Throttled to one snapshot per minute; suppressed occurrences are counted in the next one.
+- Capturing must never throw or slow the failing request noticeably; every section is guarded.
+
 ### Testing
 
 **Coverage Target**

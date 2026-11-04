@@ -20,8 +20,18 @@ builder.Services.AddDataProtection()
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ??
                        throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(connectionString));
+builder.Services.AddSingleton(sp =>
+{
+    var dataSource = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString).DataSource;
+    var dbPath = Path.IsPathRooted(dataSource)
+        ? dataSource
+        : Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, dataSource);
+    return new SqliteWriteFailureDiagnostics(dbPath);
+});
+builder.Services.AddSingleton<SqliteWriteFailureInterceptor>();
+builder.Services.AddDbContext<ApplicationDbContext>((sp, options) =>
+    options.UseSqlite(connectionString)
+           .AddInterceptors(sp.GetRequiredService<SqliteWriteFailureInterceptor>()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => options.SignIn.RequireConfirmedAccount = true)
