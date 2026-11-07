@@ -275,6 +275,26 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   Koblede tiltak/avvik, Registrert av
 - Generated server-side; no external service involved
 
+**CSV export of avvik and tiltak (full dump)**
+- Hendelseslogg offers "Eksporter avvik/tiltak (CSV)", a complete dump of every `avvik` and `tiltak`
+  event, independent of the list filter. Purpose: offline review in a spreadsheet (pairing tiltak
+  with avvik, planning the maintenance plan) before the app supports that workflow natively.
+  Separate from the HMS Excel export above.
+- One row per event, every column of `CaseEvent` including internal IDs: `Id`, `Category`,
+  `CreatedAt`, `CreatedByUserId`, `Content`, `Source`, `SourceGroupId`, `SourceSenderId`,
+  `IsDeleted`, `DeletedAt`, `DeletedByUserId`
+- Derived columns: `CreatedByName` (display name), `CaseIds`, `CaseNumbers`, `CaseTitles`
+  (links to cases, `|`-separated, same order), `AttachmentIds`, `AttachmentFileNames`,
+  `AttachmentContentTypes`, `AttachmentSizes` (metadata only — attachment bytes are never exported)
+- Soft-deleted events (and links) are included and marked via `IsDeleted`, so nothing is hidden
+  from the review; soft-deleted case links and attachments are omitted from the derived columns
+- Format: UTF-8 with BOM, `;` as delimiter (Norwegian Excel default), RFC 4180 quoting (multi-line
+  content is quoted), header row, ISO 8601 timestamps, rows ordered by `Id`
+- Cells beginning with `=`, `+`, `-`, `@` are prefixed with `'` to prevent spreadsheet formula injection
+  (does not apply to numeric columns)
+- Authenticated users only; file name `avvik-tiltak-YYYY-MM-DD.csv`
+- Once avvik–tiltak linking (#14) exists, the pairing columns are added to this export
+
 ### PDF Generation
 
 **Unified visual style**

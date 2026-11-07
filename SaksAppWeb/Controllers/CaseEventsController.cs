@@ -38,6 +38,16 @@ public class CaseEventsController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> ExportCsv(
+        [FromServices] ICaseEventCsvExportService exporter,
+        CancellationToken ct)
+    {
+        var bytes = await exporter.ExportAvvikAndTiltakAsync(ct);
+        var fileName = $"avvik-tiltak-{DateTime.Now:yyyy-MM-dd}.csv";
+        return File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Index(string? category, CancellationToken ct)
     {
         var q = _db.CaseEvents.AsNoTracking()

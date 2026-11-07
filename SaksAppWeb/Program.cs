@@ -80,6 +80,7 @@ builder.Services.AddScoped<ICaseNumberAllocator, CaseNumberAllocator>();
 builder.Services.AddScoped<IPdfSequenceService, PdfSequenceService>();
 builder.Services.AddScoped<IHtmlCaseImporter, HtmlCaseImporter>();
 builder.Services.AddScoped<IUserDisplayService, UserDisplayService>();
+builder.Services.AddScoped<ICaseEventCsvExportService, CaseEventCsvExportService>();
 builder.Services.AddScoped<ICaseQueryService, CaseQueryService>();
 builder.Services.AddScoped<IMeetingQueryService, MeetingQueryService>();
 builder.Services.AddSingleton<IAppTimeZoneProvider, AppTimeZoneProvider>();
