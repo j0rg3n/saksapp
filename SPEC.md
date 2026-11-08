@@ -254,19 +254,68 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Shows all events categorized as deviations and measures
 - Can reference related cases
 - Typically does not include meetings (decisions not made there)
+- **Hendelser record what has happened.** Planned work is never registered as an `avvik`/`tiltak`
+  event; plans belong in the Vedlikeholdsplan (see below). A `tiltak` event is created when a measure
+  has actually been carried out (or is under way), so the habit of registering tiltak as they happen
+  is what makes the avvik–tiltak pairing complete.
 
 **Avvik–Tiltak linking**
 - An `avvik` event can be linked to the `tiltak` event(s) that address it, and a `tiltak` may
   address more than one `avvik` — many-to-many, via a `CaseEventRelation` join
 - The relation is between CaseEvents and is independent of which cases each event is linked to
 - Both the HMS view and the case timeline show the linked counterpart(s), with links
+- A link is one pair (avvik, tiltak) with a fixed direction, so it is visible from both ends by
+  construction; there is no separate "reverse" link to maintain
+- Only avvik↔tiltak pairs are supported. Relations between two avvik (or two tiltak) are expressed
+  by linking both events to the same case(s), not by a direct event–event relation
+- Closing an `avvik` that has no linked `tiltak` shows a non-blocking reminder to register the
+  measure that solved it
 
 **Avvik status**
-- An `avvik` is Open or Closed, recorded on the event as `IsClosed`, `ClosedAt`, `ClosedByUserId`
+- An `avvik` has a status: `Open` (more work remains) or `Closed` (completely solved), recorded as
+  `Status`, `ClosedAt` (nullable) and `ClosedByUserId`
+- `IsRecurring` flag on `avvik` (independent of status): more work remains **and** the problem is
+  expected to recur, typically equipment needing periodic maintenance or replacement. The flag is a
+  prompt for follow-up in Årshjul and/or repeating entries in the Vedlikeholdsplan
+- Mapping from the review spreadsheet's "Fullstendig løst": `Ja` → Closed; `Nei` → Open;
+  `Gjentagende` → Open + `IsRecurring`; `I/R` (ikke relevant) → not applicable, used on `tiltak`
+- A Closed avvik may have no `ClosedAt` (date not yet known); the date can be added later
 - Closing is explicit. Linking a `tiltak` does **not** close the `avvik` — a measure is often
   registered while the deviation is still open
 - The HMS view filters by status and defaults to showing open `avvik`
 - Status applies only to `avvik`; `tiltak` events have no status of their own
+
+**Proposed solutions**
+- `avvik` have an optional free-text field `ProposedSolutions` ("Løsninger som bør vurderes"):
+  ideas, not commitments. Concrete plans go to the Vedlikeholdsplan, not to a Hendelse
+
+**Classification (Område, Anlegg, Kategori)**
+- Every `avvik` and `tiltak` can be classified along three dimensions: **Område** (where),
+  **Anlegg** (what facility/system) and **Kategori** (what kind of incident)
+- Each dimension is a **set** of values: zero or more per event, order not significant
+- Values come from fixed, admin-managed lists. Each value has a stable ID, so renaming or fixing a
+  spelling never changes the data on events; values in use are deactivated, not deleted
+- Admins can add, rename, reorder and deactivate values; non-admins can only pick from active values
+- Exports (CSV, Excel) show value names; the CSV also carries the value IDs
+
+**Import of review spreadsheet (one-time)**
+- Imports the classification, proposed solutions, status and avvik–tiltak pairing added in a
+  spreadsheet review of the CSV export, matched on event `Id`
+- Pairing cell: `,`-separated event Ids. Each pair is stored once, whichever end it was written on
+  (so one-way entries become two-way); pairs that are not avvik↔tiltak are skipped and reported
+- Multi-value cells are parsed as sets; unknown values are reported, not silently created
+- Preview/dry-run first, with a report of rows changed, skipped and unrecognised
+- The working file is never stored in the repository
+
+**Risk register (future)**
+- Risks are anticipated avvik, assessed by probability × consequence → severity, in one or more
+  Kategori. Follow-up is planned tiltak, which belong in the Vedlikeholdsplan. Not yet specified
+
+**Vedlikeholdsplan (planned, spec follows)**
+- Year-based maintenance plan: compact entries for planned tiltak (and recurring work), cross-
+  referencing avvik, tiltak, cases and risks, with rich attachment support (contractor
+  information, tilbud, etc.). To be specified from the spreadsheet draft before implementation;
+  target: in the app before Christmas 2026. See the GitHub issue
 
 **Excel export**
 - The HMS view offers "Eksporter til Excel", producing an `.xlsx` of the currently filtered set
@@ -293,7 +342,8 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Cells beginning with `=`, `+`, `-`, `@` are prefixed with `'` to prevent spreadsheet formula injection
   (does not apply to numeric columns)
 - Authenticated users only; file name `avvik-tiltak-YYYY-MM-DD.csv`
-- Once avvik–tiltak linking (#14) exists, the pairing columns are added to this export
+- Once avvik–tiltak linking, status and classification exist, columns for them are added to this export
+  (status, recurring flag, closed date, proposed solutions, classification names and IDs, linked event Ids `,`-separated)
 
 ### PDF Generation
 
