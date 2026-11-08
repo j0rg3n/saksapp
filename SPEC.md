@@ -308,8 +308,21 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - The working file is never stored in the repository
 
 **Risk register (future)**
-- Risks are anticipated avvik, assessed by probability × consequence → severity, in one or more
-  Kategori. Follow-up is planned tiltak, which belong in the Vedlikeholdsplan. Not yet specified
+- Risks are anticipated avvik, assessed by probability × consequence → severity. Each risk has
+  exactly **one** Kategori. Follow-up is planned tiltak, which belong in the Vedlikeholdsplan.
+  Not yet specified
+- Known avvik are handled in the avvik/tiltak register and are not repeated in the risk register.
+  Both registers use the same Kategori list, so the open avvik relevant to a risk can be found by
+  category
+- Why one Kategori: the assessment depends on the kind of harm. When one cause can lead to
+  different kinds of harm, register one risk per kind, each with its own probability,
+  consequence and measures. Combining them gives a score that fits neither
+- Worked example (also for the in-app help): a dehumidifier in a basement can fail in two ways.
+  (1) It stops removing moisture: humidity rises, which can damage the building and at worst
+  cause mould that is harmful to health. Kategori *Sopp og fukt*, high consequence; measures are
+  regular filter changes and humidity monitoring. (2) It runs noisily: residents above are
+  disturbed, for instance at night. Kategori *Støyforurensning*, lower consequence; measures are
+  a timer and checking with the residents affected. These are two risks, not one
 
 **Vedlikeholdsplan (planned, spec follows)**
 - Year-based maintenance plan: compact entries for planned tiltak (and recurring work), cross-
