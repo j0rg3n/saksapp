@@ -563,7 +563,9 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
   fills the volume.
 
 ### Resource budget (production VM: ~850 MB RAM, 9.8 GB disk, shared with another app)
-- `saksappweb`: `mem_limit` 320 MB (observed steady state ~120 MB), `restart: unless-stopped`
+- `saksappweb`: `mem_limit` 448 MB (observed steady state ~120 MB; PDF export keeps every attachment's
+  bytes, the merged document and decoded images in memory at once, so a tight cap would fail the
+  core feature), `restart: unless-stopped`
   (also closes the "no restart after crash" gap), non-concurrent GC (`DOTNET_gcConcurrent=0`) to drop
   the background GC thread and its extra heap.
 - Container logs use the `json-file` driver with `max-size`/`max-file` caps on every service, so

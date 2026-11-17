@@ -30,7 +30,7 @@ services:
       dockerfile: SaksAppWeb/Dockerfile
     restart: unless-stopped
     # Production VM has ~850 MB RAM shared with other apps; steady state is ~120 MB.
-    mem_limit: 320m
+    mem_limit: 448m
     logging:
       driver: json-file
       options:
