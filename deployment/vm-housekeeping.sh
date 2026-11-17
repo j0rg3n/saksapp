@@ -27,7 +27,8 @@ systemctl restart systemd-journald
 if ! grep -q '^\s*maxsize' /etc/logrotate.d/rsyslog; then
     sed -i '0,/^\s*rotate /s//    maxsize 10M\n    rotate /' /etc/logrotate.d/rsyslog
 fi
-logrotate -d /etc/logrotate.d/rsyslog >/dev/null
+# Validate with the main config: it carries the `su root syslog` line the drop-in relies on.
+logrotate -d /etc/logrotate.conf >/dev/null 2>&1 || { echo 'logrotate config check failed' >&2; exit 1; }
 systemctl restart rsyslog
 
 # Package and image leftovers.
