@@ -208,6 +208,43 @@ public class DatabaseBackupExecutorTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateBackupAsync_SkipsWhenDatabaseUnchangedSinceNewestSnapshot()
+    {
+        var exec = CreateExecutor();
+        await exec.CreateBackupAsync();
+        var first = Assert.Single(BackupFiles());
+
+        // Make the database look untouched since before the snapshot was taken.
+        File.SetLastWriteTimeUtc(_dbPath, DateTime.UtcNow.AddHours(-1));
+        await Task.Delay(1100); // snapshot names have one-second resolution
+        await exec.CreateBackupAsync();
+
+        Assert.Equal(first, Assert.Single(BackupFiles()));
+    }
+
+    [Fact]
+    public async Task CreateBackupAsync_BacksUpWhenDatabaseChangedAfterNewestSnapshot()
+    {
+        Seed("app-20200101-000000.sqlite");
+        await CreateExecutor().CreateBackupAsync();
+
+        Assert.Equal(2, BackupFiles().Length);
+    }
+
+    [Fact]
+    public async Task CreateBackupAsync_IgnoresEmptySnapshotsWhenDecidingToSkip()
+    {
+        // A zero-byte file is what a full disk leaves behind; it must not count as a backup.
+        Directory.CreateDirectory(_backupDir);
+        File.WriteAllBytes(Path.Combine(_backupDir, $"app-{DateTime.UtcNow.AddHours(1):yyyyMMdd-HHmmss}.sqlite"), []);
+        File.SetLastWriteTimeUtc(_dbPath, DateTime.UtcNow.AddHours(-2));
+
+        await CreateExecutor().CreateBackupAsync();
+
+        Assert.Equal(2, BackupFiles().Length);
+    }
+
+    [Fact]
     public async Task CreateBackupAsync_SkipsWhenDatabaseMissing()
     {
         File.Delete(_dbPath);

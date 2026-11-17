@@ -70,6 +70,14 @@ public sealed class DatabaseBackupExecutor : IDatabaseBackupExecutor
         // pruning only afterwards means the one failure that matters most is the one that skips it.
         ApplyRetention();
 
+        // An idle database produces byte-identical snapshots; hourly copies of one were ~1.5 GB/day
+        // of pointless writes on a small VM. Retention above still ran, so this only skips the write.
+        if (IsUnchangedSinceNewestBackup())
+        {
+            _logger.LogInformation("Skipping backup: database unchanged since the newest snapshot.");
+            return;
+        }
+
         // Refuse to write if doing so would eat the last of the disk. On 2026-09-08 the volume
         // filled and SQLite began reporting "attempt to write a readonly database" for every write
         // in the app — the backup system must not be able to cause the outage it exists to insure
@@ -95,7 +103,7 @@ public sealed class DatabaseBackupExecutor : IDatabaseBackupExecutor
             {
                 await using (var input = File.OpenRead(snapshotPath))
                 await using (var output = File.Create(stagedPath))
-                await using (var gzip = new GZipStream(output, CompressionLevel.SmallestSize))
+                await using (var gzip = new GZipStream(output, CompressionLevel.Fastest))
                 {
                     await input.CopyToAsync(gzip, ct);
                 }
@@ -118,6 +126,39 @@ public sealed class DatabaseBackupExecutor : IDatabaseBackupExecutor
         }
 
         ApplyRetention();
+    }
+
+    /// <summary>
+    /// True when neither the database nor its WAL has been written since the newest snapshot was
+    /// started. Errs towards backing up: any doubt (no parseable snapshot, unreadable timestamps)
+    /// returns false, and a checkpoint or a write during the previous snapshot only costs one extra copy.
+    /// </summary>
+    private bool IsUnchangedSinceNewestBackup()
+    {
+        try
+        {
+            var newest = new DirectoryInfo(_backupDir)
+                .EnumerateFiles(NamePrefix + "*.sqlite*")
+                .Where(IsBackupFile)
+                .Where(f => f.Length > 0)
+                .Select(f => ParseStamp(f.Name))
+                .DefaultIfEmpty(DateTime.MinValue)
+                .Max();
+            if (newest == DateTime.MinValue) return false;
+
+            var lastWrite = new[] { _dbPath, _dbPath + "-wal" }
+                .Where(File.Exists)
+                .Select(File.GetLastWriteTimeUtc)
+                .DefaultIfEmpty(DateTime.MaxValue)
+                .Max();
+
+            // Snapshot names are UTC (see CreateBackupAsync).
+            return lastWrite < DateTime.SpecifyKind(newest, DateTimeKind.Utc);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>

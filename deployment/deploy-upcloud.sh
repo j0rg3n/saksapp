@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -eo pipefail
 
 source "$(dirname "$0")/_env.sh"
 
@@ -9,14 +9,22 @@ VM_PATH="/root"
 echo "=== Deploying SaksApp ==="
 echo "Target: ${VM_HOST}:${VM_PATH}"
 
-# 1. Save and transfer Docker image. The tarball is built outside the repository.
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-echo "Saving Docker image..."
-docker save saksappweb:latest -o "$TMP_DIR/saksappweb.tar"
+# 0. Build first. This script used to ship whatever saksappweb:latest happened to exist locally, which
+# deployed a months-old image and left the backup retention fixes out of production.
+echo "Building image..."
+(cd "$(dirname "$0")/.." && docker compose build saksappweb)
 
+# 1. Refuse to start if the VM cannot take the image. A deploy must never fill the disk.
+MIN_FREE_MB="${MIN_FREE_MB:-1500}"
+FREE_MB="$(ssh ${VM_HOST} "df -Pm ${VM_PATH} | awk 'NR==2 {print \$4}'")"
+if [ "${FREE_MB:-0}" -lt "$MIN_FREE_MB" ]; then
+    echo "Only ${FREE_MB} MB free on the VM (need ${MIN_FREE_MB}). Free disk space first." >&2
+    exit 1
+fi
+
+# Stream the image instead of copying a tarball: no 300 MB intermediate file on either side.
 echo "Transferring image to VM..."
-scp "$TMP_DIR/saksappweb.tar" ${VM_HOST}:${VM_PATH}/
+docker save saksappweb:latest | gzip | ssh ${VM_HOST} "gunzip | docker load"
 
 # 2. Transfer docker-compose.yml and the proxy config
 echo "Transferring docker-compose.yml and Caddyfile..."
@@ -38,16 +46,14 @@ echo "Installing systemd service..."
 ssh ${VM_HOST} "cp ${VM_PATH}/deployment/saksapp.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable saksapp"
 
 # 5. Stop service, load image, start service
-echo "Loading image and restarting service..."
+echo "Restarting service..."
 ssh ${VM_HOST} "systemctl stop saksapp || true"
-ssh ${VM_HOST} "docker load -i ${VM_PATH}/saksappweb.tar"
 ssh ${VM_HOST} "systemctl start saksapp"
 
 # 6. Clean up. Every deploy used to leave the tarball behind AND turn the previous image into a
 # dangling one — roughly 1 GB per deploy. That accumulation, not the backups, filled the 9.8 GB
 # disk on 2026-09-08 and took the app down with SQLITE_READONLY on every write.
 echo "Cleaning up deploy artefacts..."
-ssh ${VM_HOST} "rm -f ${VM_PATH}/saksappweb.tar"
 ssh ${VM_HOST} "docker image prune -f"
 
 echo "=== Deployment complete ==="

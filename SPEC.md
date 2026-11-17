@@ -553,6 +553,29 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
 - Disk headroom is a standing operational concern: SQLite reports a full disk as
   `SQLITE_READONLY` ("attempt to write a readonly database"), which reads like a permissions
   fault and sends diagnosis in the wrong direction.
+- **The deploy script always builds first.** It used to `docker save` whatever `saksappweb:latest`
+  existed locally, so a stale image was shipped and the backup retention fixes were never live: the
+  VM filled up with ~4 GB of hourly snapshots in spite of `Backup__MaxFiles`/`MaxTotalBytes`.
+  `deploy-upcloud.sh` now runs `docker compose build saksappweb` and refuses to continue if the
+  build fails.
+- The image is streamed (`docker save | gzip | ssh … docker load`) rather than copied as a tarball,
+  and the script checks free disk on the VM before loading. A deploy must never be the thing that
+  fills the volume.
+
+### Resource budget (production VM: ~850 MB RAM, 9.8 GB disk, shared with another app)
+- `saksappweb`: `mem_limit` 320 MB (observed steady state ~120 MB), `restart: unless-stopped`
+  (also closes the "no restart after crash" gap), non-concurrent GC (`DOTNET_gcConcurrent=0`) to drop
+  the background GC thread and its extra heap.
+- Container logs use the `json-file` driver with `max-size`/`max-file` caps on every service, so
+  logs cannot grow without bound.
+- Backups: a snapshot is skipped when neither the database file nor its WAL has been modified
+  since the newest existing snapshot (hourly snapshots of an idle database were ~1.5 GB/day of
+  identical writes). Compression uses `CompressionLevel.Fastest`: the database is mostly PDFs and
+  images, which are already compressed, so `SmallestSize` saved ~6 % for a lot of CPU.
+- VM housekeeping lives in `deployment/vm-housekeeping.sh` (idempotent): disables services a headless
+  container host does not need (ModemManager, udisks2, fwupd, upower, multipathd, acpid), caps the
+  journal and rotates syslog by size, and cleans the apt cache and unused images. Failure mode
+  recorded: with the disk full, `rsyslogd` loops on write errors and burns CPU and memory.
 
 ### Transport security
 

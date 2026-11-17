@@ -4,6 +4,11 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "80:80"
       - "443:443"
@@ -23,6 +28,14 @@ services:
     build:
       context: .
       dockerfile: SaksAppWeb/Dockerfile
+    restart: unless-stopped
+    # Production VM has ~850 MB RAM shared with other apps; steady state is ~120 MB.
+    mem_limit: 320m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # Loopback only. The app must not be reachable except through the proxy; this binding exists
     # for local debugging and is not exposed off the host.
     ports:
@@ -38,6 +51,8 @@ services:
     environment:
       - SMTP__HOST=send.one.com
       - SMTP__PORT=465
+      # No background GC thread: saves memory on a small VM and the load is a handful of users.
+      - DOTNET_gcConcurrent=0
       # Sized for the production VM's 9.8 GB disk, not left to the defaults. The database is ~45 MB
       # and grows ~8 MB/week from attachments, so a snapshot compresses to roughly 40 MB.
       # 24 hourly snapshots is short-term insurance only; Phase 6B moves the archive to Drive.
