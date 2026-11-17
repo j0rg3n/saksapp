@@ -10,7 +10,7 @@ echo "=== Deploying SaksApp ==="
 echo "Target: ${VM_HOST}:${VM_PATH}"
 
 # 0. Build first. This script used to ship whatever saksappweb:latest happened to exist locally, which
-# deployed a months-old image and left the backup retention fixes out of production.
+# deployed an out-of-date image and left the backup retention fixes out of production.
 echo "Building image..."
 (cd "$(dirname "$0")/.." && docker compose build saksappweb)
 
