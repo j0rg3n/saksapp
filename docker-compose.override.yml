@@ -1,7 +1,19 @@
 # Local development only. Compose loads this automatically when present; the deploy script sends
 # just docker-compose.yml and Caddyfile to the VM, so production is unaffected.
 services:
+  saksappweb:
+    environment:
+      # Production cookies are Secure, which would break login over plain HTTP. Development mode lets
+      # the app be used at http://localhost:${SAKSAPP_HTTP_PORT:-8080} without a TLS proxy.
+      - ASPNETCORE_ENVIRONMENT=Development
+    ports: !override
+      - "127.0.0.1:${SAKSAPP_HTTP_PORT:-8080}:8080"
+
+  # Opt-in: `docker compose --profile tls up -d`. Serves https://saksapp.test through Caddy's own CA to
+  # exercise HSTS and Secure cookies. Off by default because it needs host ports 80/443, which other
+  # local tools (a password manager's proxy, for example) commonly hold.
   caddy:
+    profiles: ["tls"]
     environment:
       SAKSAPP_DOMAIN: saksapp.test
     volumes:

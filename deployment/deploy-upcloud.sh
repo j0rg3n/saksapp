@@ -31,11 +31,22 @@ echo "Transferring docker-compose.yml and Caddyfile..."
 scp "$(dirname "$0")/../docker-compose.yml" ${VM_HOST}:${VM_PATH}/
 scp "$(dirname "$0")/../Caddyfile" ${VM_HOST}:${VM_PATH}/
 
-# 2b. Sync the credentials directory so the compose env_file entries resolve on the VM. Previously these were placed
-# by hand, which meant a fresh VM could not be brought up from this script alone.
-echo "Syncing credentials from $SAKSAPP_AUTH_DIR ..."
-ssh ${VM_HOST} "mkdir -p ${VM_PATH}/auth"
-rsync -av "$SAKSAPP_AUTH_DIR/" ${VM_HOST}:${VM_PATH}/auth/
+# 2b. Credentials are NOT synced by default: the VM keeps its own copy, and pushing a local directory over
+# it can silently replace working secrets with a stub. Opt in with SYNC_AUTH=1; the prod directory must
+# then hold both files the compose env_file entries need.
+if [ "${SYNC_AUTH:-0}" = "1" ]; then
+    for f in secret.env caddy.env; do
+        if [ ! -r "$SAKSAPP_PROD_AUTH_DIR/$f" ]; then
+            echo "SYNC_AUTH=1 but $SAKSAPP_PROD_AUTH_DIR/$f is missing; refusing to sync a partial set." >&2
+            exit 1
+        fi
+    done
+    echo "Syncing credentials from $SAKSAPP_PROD_AUTH_DIR ..."
+    ssh ${VM_HOST} "mkdir -p ${VM_PATH}/auth"
+    rsync -av "$SAKSAPP_PROD_AUTH_DIR/secret.env" "$SAKSAPP_PROD_AUTH_DIR/caddy.env" ${VM_HOST}:${VM_PATH}/auth/
+else
+    echo "Leaving credentials on the VM untouched (SYNC_AUTH=1 to push them)."
+fi
 
 # 3. Sync deployment folder (service file, helper scripts)
 echo "Syncing deployment folder..."

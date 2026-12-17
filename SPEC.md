@@ -613,14 +613,26 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
 - The checkout holds code only. The live database, backups, Data Protection keys, credentials
   (`secret.env`, `caddy.env`), TLS state (Caddy data and config) and image exports live **outside**
   the repository, so a mistaken `git add`, a stale `.gitignore` or a copied worktree cannot leak them.
-- Locally: `~/saksapp-data/{db,dp_keys,caddy_data,caddy_config,images}` and `~/.config/saksapp/`
-  (credentials, mode 0600). `docker-compose.yml` reads the locations from `SAKSAPP_DB_DIR`,
-  `SAKSAPP_KEYS_DIR`, `SAKSAPP_CADDY_DATA_DIR`, `SAKSAPP_CADDY_CONFIG_DIR` and `SAKSAPP_AUTH_DIR`;
-  the defaults are the old in-repo paths, so the VM layout is unchanged. Locally they are set in
-  an untracked `.env` (paths only, no secrets). `.env.example` documents them.
-- `deployment/*.sh` read credentials from `${SAKSAPP_AUTH_DIR:-~/.config/saksapp}` via
-  `deployment/_env.sh`, and `deploy-upcloud.sh` builds its image tarball in a temporary directory
-  instead of the repo root.
+- **Local and production are separate, with no shared directory.** They were once the same folder, so
+  a local refresh and a production deploy read and wrote the same credentials:
+  - `~/.config/saksapp/local/` — placeholder credentials for the local compose stack (`secret.env`,
+    `caddy.env`). Selected by `SAKSAPP_AUTH_DIR` in the untracked `.env`. Never deployed.
+  - `~/.config/saksapp/prod/` — credentials for the server (`secret.env` incl. `UPCLOUD__HOST`, `caddy.env`).
+    Selected by `SAKSAPP_PROD_AUTH_DIR`, read only by `deployment/*.sh`. The deploy scripts deliberately
+    do not use `SAKSAPP_AUTH_DIR`, so a variable set for compose can never redirect a deploy.
+  - `~/saksapp-data/{db,dp_keys,caddy_data,caddy_config}` — local working data.
+- The deploy does **not** sync credentials by default: the server keeps its own copy, and pushing a
+  local directory over it can silently replace working secrets with a stub. `SYNC_AUTH=1` opts in, and
+  the script refuses unless both `secret.env` and `caddy.env` are present in the prod directory.
+- `.env` is per checkout, not per user: two WSL users share this checkout, so paths are written
+  `${HOME}/…` rather than `/home/<name>/…`. `.env.example` documents it.
+- Local run: `docker-compose.override.yml` publishes the app on `127.0.0.1:${SAKSAPP_HTTP_PORT:-8080}`
+  and runs it with `ASPNETCORE_ENVIRONMENT=Development`, so login works over plain HTTP (production
+  cookies are `Secure`). The TLS proxy (`saksapp.test`, to exercise HSTS and secure cookies) is the
+  opt-in compose profile `tls`, because it needs ports 80/443 that other local tools often hold.
+  The deploy script sends only `docker-compose.yml` and `Caddyfile`, so none of this reaches production.
+- `deployment/*.sh` read `UPCLOUD__HOST` from the prod directory via `deployment/_env.sh`, and
+  `deploy-upcloud.sh` builds its image stream without writing a tarball.
 
 ### Build context
 - The Docker build context must exclude `auth/`, `db/`, `dp_keys/` and `*.tar`. These are already
