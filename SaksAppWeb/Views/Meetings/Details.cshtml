@@ -21,6 +21,50 @@
 
 <h2>Dagsorden</h2>
 
+@if (Model.PreviousMeeting is not null)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            Saker med utvikling siden forrige møte (@SaksAppWeb.Models.MeetingDisplay.Format(Model.PreviousMeeting))
+        </div>
+        @if (Model.CasesWithDevelopment.Count == 0)
+        {
+            <div class="card-body text-muted">Ingen åpne saker utenfor dagsorden har nye hendelser siden forrige møte.</div>
+        }
+        else
+        {
+            <ul class="list-group list-group-flush">
+                @foreach (var d in Model.CasesWithDevelopment)
+                {
+                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <a asp-controller="Cases" asp-action="Details" asp-route-id="@d.CaseId">#@d.CaseNumber — @d.Title</a>
+                            <div class="small text-muted">
+                                @d.EventCount @(d.EventCount == 1 ? "ny hendelse" : "nye hendelser"),
+                                siste @d.LatestEventLocal.ToString("dd.MM.yyyy")
+                                @if (d.AvvikCount > 0)
+                                {
+                                    <span class="badge bg-danger">Avvik @d.AvvikCount</span>
+                                }
+                                @if (d.TiltakCount > 0)
+                                {
+                                    <span class="badge bg-warning text-dark">Tiltak @d.TiltakCount</span>
+                                }
+                            </div>
+                        </div>
+                        <form asp-action="AddCase" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="meetingId" value="@Model.Meeting.Id" />
+                            <input type="hidden" name="caseId" value="@d.CaseId" />
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Legg til</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
 <form asp-action="AddCase" method="post" class="mb-4">
     @Html.AntiForgeryToken()
     <input type="hidden" name="meetingId" value="@Model.Meeting.Id" />

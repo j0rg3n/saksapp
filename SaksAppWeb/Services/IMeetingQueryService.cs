@@ -19,15 +19,18 @@ public class MeetingQueryService : IMeetingQueryService
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAuditService _audit;
+    private readonly IAppTimeZoneProvider _timeZone;
 
     public MeetingQueryService(
         ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
-        IAuditService audit)
+        IAuditService audit,
+        IAppTimeZoneProvider timeZone)
     {
         _db = db;
         _userManager = userManager;
         _audit = audit;
+        _timeZone = timeZone;
     }
 
     public async Task<IReadOnlyList<Meeting>> GetAllMeetingsAsync(CancellationToken ct)
@@ -95,14 +98,107 @@ public class MeetingQueryService : IMeetingQueryService
             .Select(x => new { x.Id, x.CaseNumber, x.Title })
             .ToListAsync(ct);
 
+        var previousMeeting = await FindPreviousMeetingAsync(meeting, ct);
+        var development = previousMeeting is null
+            ? new List<CaseDevelopmentVm>()
+            : await GetCasesWithDevelopmentAsync(
+                meeting, previousMeeting,
+                openCases.ToDictionary(c => c.Id, c => (c.CaseNumber, c.Title)), ct);
+        var developmentByCaseId = development.ToDictionary(d => d.CaseId);
+
+        // Cases with development first, in a group of their own, so they stand out in the dropdown.
+        // Without a previous meeting there is nothing to compare against, so no grouping.
+        var withDevelopmentGroup = new SelectListGroup { Name = "Med utvikling siden forrige møte" };
+        var otherGroup = new SelectListGroup { Name = "Øvrige åpne saker" };
+        var items = openCases
+            .Select(c =>
+            {
+                developmentByCaseId.TryGetValue(c.Id, out var dev);
+                var label = dev is null
+                    ? $"#{c.CaseNumber} — {c.Title}"
+                    : $"#{c.CaseNumber} — {c.Title} ({dev.EventCount} {(dev.EventCount == 1 ? "ny hendelse" : "nye hendelser")})";
+                return new SelectListItem(label, c.Id.ToString())
+                {
+                    Group = previousMeeting is null ? null : dev is null ? otherGroup : withDevelopmentGroup
+                };
+            })
+            .OrderBy(i => i.Group == withDevelopmentGroup ? 0 : 1) // stable: keeps priority/number order
+            .ToList();
+
         return new MeetingDetailsVm
         {
             Meeting = meeting,
             Agenda = agenda,
-            OpenCasesToAdd = openCases
-                .Select(c => new SelectListItem($"#{c.CaseNumber} — {c.Title}", c.Id.ToString()))
-                .ToList()
+            OpenCasesToAdd = items,
+            PreviousMeeting = previousMeeting,
+            CasesWithDevelopment = development
         };
+    }
+
+    /// <summary>
+    /// The latest meeting that starts strictly before <paramref name="meeting"/>, or null. Compared by
+    /// start instant (a missing time counts as end of day), so two meetings on one day order correctly.
+    /// </summary>
+    private async Task<Meeting?> FindPreviousMeetingAsync(Meeting meeting, CancellationToken ct)
+    {
+        var thisStart = MeetingTiming.StartOf(meeting, _timeZone.Local);
+
+        // Meetings are few (a handful a year), so ordering by instant in memory is cheaper than
+        // teaching SQLite the time-zone arithmetic.
+        var others = await _db.Meetings.AsNoTracking()
+            .Where(m => m.Id != meeting.Id)
+            .ToListAsync(ct);
+
+        return others
+            .Select(m => (Meeting: m, Start: MeetingTiming.StartOf(m, _timeZone.Local)))
+            .Where(x => x.Start < thisStart)
+            .OrderByDescending(x => x.Start)
+            .ThenByDescending(x => x.Meeting.Id)
+            .Select(x => x.Meeting)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Open, not-yet-scheduled cases with case-level events in (previous meeting, this meeting].
+    /// The window and the category set match the agenda PDF's "Historikk siden forrige møte", so
+    /// what the panel promises is what the innkalling will then show.
+    /// </summary>
+    private async Task<List<CaseDevelopmentVm>> GetCasesWithDevelopmentAsync(
+        Meeting meeting,
+        Meeting previous,
+        IReadOnlyDictionary<int, (int CaseNumber, string Title)> candidates,
+        CancellationToken ct)
+    {
+        if (candidates.Count == 0) return new List<CaseDevelopmentVm>();
+
+        var windowStart = MeetingTiming.StartOf(previous, _timeZone.Local);
+        var windowEnd = MeetingTiming.StartOf(meeting, _timeZone.Local);
+        var candidateIds = candidates.Keys.ToList();
+
+        // Projection only (no Content). The window is applied in memory: DateTimeOffset comparisons
+        // are not reliably translated by the SQLite provider, and the agenda PDF does the same.
+        var events = await _db.CaseEventCases.AsNoTracking()
+            .Where(l => !l.IsDeleted && candidateIds.Contains(l.BoardCaseId))
+            .Where(l => !l.CaseEvent.IsDeleted && CaseEventCategories.CaseLevel.Contains(l.CaseEvent.Category))
+            .Select(l => new { l.BoardCaseId, l.CaseEvent.CreatedAt, l.CaseEvent.Category })
+            .ToListAsync(ct);
+
+        return events
+            .Where(e => e.CreatedAt > windowStart && e.CreatedAt <= windowEnd)
+            .GroupBy(e => e.BoardCaseId)
+            .Select(g => new CaseDevelopmentVm
+            {
+                CaseId = g.Key,
+                CaseNumber = candidates[g.Key].CaseNumber,
+                Title = candidates[g.Key].Title,
+                EventCount = g.Count(),
+                AvvikCount = g.Count(e => e.Category == CaseEventCategories.Avvik),
+                TiltakCount = g.Count(e => e.Category == CaseEventCategories.Tiltak),
+                LatestEventLocal = TimeZoneInfo.ConvertTime(g.Max(e => e.CreatedAt), _timeZone.Local).DateTime
+            })
+            .OrderByDescending(d => d.LatestEventLocal)
+            .ThenBy(d => d.CaseNumber)
+            .ToList();
     }
 
     public async Task<MeetingMinutesVm?> GetMeetingWithMinutesAsync(int id, CancellationToken ct)

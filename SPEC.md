@@ -129,6 +129,15 @@ Visual layouts and wireframes are documented in [LAYOUTS.md](./LAYOUTS.md).
 - Download agenda PDF
 - Download assignee reminder PDF
 
+**Saker med utvikling siden forrige møte**
+- On Meeting Details, next to the add-case form, a panel lists the open cases that are not yet on the agenda but have had events since the previous meeting, so none are missed when the agenda is put together.
+- Baseline: the latest non-deleted meeting that starts before this one (`MeetingDate` + `MeetingTime`; a missing time counts as end of day, as in the agenda PDF). If there is no earlier meeting the panel is omitted.
+- Window: events created after the baseline and up to this meeting's start — the same boundaries as the agenda PDF window, computed by one shared helper (`MeetingBoundary`) so the two cannot drift.
+- Counted: case-level events only (`CaseEventCategories.CaseLevel`), linked to the case and not deleted. Agenda anchors (category `meeting`) are not development and are excluded.
+- Each row shows case number and title, the number of new events, the date of the latest one, and badges for avvik/tiltak among them, with a «Legg til» button that adds the case to the agenda.
+- The add-case dropdown groups cases with development first («Med utvikling siden forrige møte»), then the other open cases.
+- Closed cases are not listed. Informational only: nothing is added automatically.
+
 **Meeting Minutes**
 - Record meeting outcomes per agenda item
 - Fields: OfficialNotes, DecisionText, FollowUpText

@@ -68,11 +68,8 @@ public sealed class AgendaPdfDataService : IAgendaPdfDataService
     /// MeetingTime is wall-clock local, CreatedAt is UTC, so the local time is resolved through the
     /// configured zone (including its DST offset) before the two are compared.
     /// </summary>
-    internal DateTimeOffset MeetingBoundary(DateOnly date, TimeOnly? time)
-    {
-        var local = date.ToDateTime(time ?? TimeOnly.MaxValue);
-        return new DateTimeOffset(local, _timeZone.Local.GetUtcOffset(local));
-    }
+    internal DateTimeOffset MeetingBoundary(DateOnly date, TimeOnly? time) =>
+        MeetingTiming.StartOf(date, time, _timeZone.Local);
 
     public async Task<AgendaPdfData?> GetAgendaDataAsync(int meetingId, CancellationToken ct = default)
     {

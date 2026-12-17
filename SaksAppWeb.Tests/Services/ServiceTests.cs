@@ -218,7 +218,9 @@ public class MeetingQueryServiceTests : IDisposable
         _auditMock = new Mock<IAuditService>();
         _auditMock.Setup(x => x.GetActorUserId()).Returns("test-user");
         _userManager = new TestUserManager();
-        _service = new MeetingQueryService(_db, _userManager, _auditMock.Object);
+        var tz = new Mock<IAppTimeZoneProvider>();
+        tz.SetupGet(x => x.Local).Returns(TimeZoneInfo.Utc);
+        _service = new MeetingQueryService(_db, _userManager, _auditMock.Object, tz.Object);
     }
 
     public MeetingQueryServiceTests()
