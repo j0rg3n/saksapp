@@ -288,7 +288,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   prompt for follow-up in Årshjul and/or repeating entries in the Vedlikeholdsplan
 - Mapping from the review spreadsheet's "Fullstendig løst": `Ja` → Closed; `Nei` → Open;
   `Gjentagende` → Open + `IsRecurring`; `I/R` (ikke relevant) → not applicable, used on `tiltak`
-- A Closed avvik may have no `ClosedAt` (date not yet known); the date can be added later
+- `ClosedAt` is **required** to close an `avvik`, even when it is a best-effort date: follow-up and
+  planning rest on it. A best-effort date is flagged (`ClosedAtIsEstimate`) so it can be firmed up
+  later; the flag is cleared when someone confirms the date
 - Closing is explicit. Linking a `tiltak` does **not** close the `avvik` — a measure is often
   registered while the deviation is still open
 - The HMS view filters by status and defaults to showing open `avvik`
@@ -306,6 +308,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   spelling never changes the data on events; values in use are deactivated, not deleted
 - Admins can add, rename, reorder and deactivate values; non-admins can only pick from active values
 - Exports (CSV, Excel) show value names; the CSV also carries the value IDs
+- The Område list has both **Fellesareal** (a specific common area) and **Fellesareal (alt!)**, which
+  means *all* common areas together (basement, attic, stairwells and so on). The suffix is kept on
+  purpose: it prevents mixing up "a common area" with "every common area" when classifying
 
 **Import of review spreadsheet (one-time)**
 - Imports the classification, proposed solutions, status and avvik–tiltak pairing added in a
@@ -313,6 +318,8 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Pairing cell: `,`-separated event Ids. Each pair is stored once, whichever end it was written on
   (so one-way entries become two-way); pairs that are not avvik↔tiltak are skipped and reported
 - Multi-value cells are parsed as sets; unknown values are reported, not silently created
+- A row with status `Ja` (Closed) and no closing date is reported as blocking: a best-effort date
+  must be supplied in the file, and it is imported with `ClosedAtIsEstimate` set
 - Preview/dry-run first, with a report of rows changed, skipped and unrecognised
 - The working file is never stored in the repository
 
@@ -326,6 +333,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Why one Kategori: the assessment depends on the kind of harm. When one cause can lead to
   different kinds of harm, register one risk per kind, each with its own probability,
   consequence and measures. Combining them gives a score that fits neither
+- Comes right after the first Vedlikeholdsplan screens. First version: a basic table view and a
+  detail/edit view. The Vedlikeholdsplan's risk references become links to these records (a plan
+  item links to zero or more risks)
 - Worked example (also for the in-app help): a dehumidifier in a basement can fail in two ways.
   (1) It stops removing moisture: humidity rises, which can damage the building and at worst
   cause mould that is harmful to health. Kategori *Sopp og fukt*, high consequence; measures are
@@ -333,11 +343,64 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   disturbed, for instance at night. Kategori *Støyforurensning*, lower consequence; measures are
   a timer and checking with the residents affected. These are two risks, not one
 
-**Vedlikeholdsplan (planned, spec follows)**
-- Year-based maintenance plan: compact entries for planned tiltak (and recurring work), cross-
-  referencing avvik, tiltak, cases and risks, with rich attachment support (contractor
-  information, tilbud, etc.). To be specified from the spreadsheet draft before implementation;
-  target: in the app before Christmas 2026. See the GitHub issue
+**Vedlikeholdsplan**
+- A year-based maintenance plan of **plan items**: a separate record type, never a `CaseEvent`
+  (hendelser record what has happened; plans do not). Each item is one planned measure, possibly
+  recurring. See the GitHub issue. After the first import has been verified, the app is the
+  authoritative source and the spreadsheet is retired
+
+*Fields of a plan item*
+- `ID`: stable display ID, imported as is (`V-001`…), new items get the next number
+- `Område`, `Anlegg`: **single** value each, from the same admin-managed lists as avvik/tiltak.
+  Several values would mean the item has to be broken down into separate items (working hypothesis)
+- `Tiltak` (text), `Tiltakstype` (fixed list), `Utføres av` (fixed list: Leverandør, Styret,
+  Dugnad vår, Dugnad høst, Andelseier), `Prioritet` 1–4 (4 = law or life/health safety, 3 = prevents
+  damage to the building, 2 = preventive/economic, 1 = comfort), `Foreslått leverandør` (text),
+  `Kommentar`
+- `Sist utført` (year), `Intervall` and `Neste år` (year). Where `Sist utført` and `Intervall` are
+  known, `Neste år` is their sum but never earlier than the next plan year; otherwise it is entered
+  by hand. Intervals shorter than a year are entered and **shown in weeks or months**, not as
+  decimals
+- `Kostnad per gang` in thousand kr, with `Kostnadsgrunnlag` (fixed list) and the **price year** it
+  is stated in. Prices are the prices of the latest plan revision; the plan is revised once a year
+  (Årshjul), and the price year is recorded on the plan, so a revision can restate all costs
+- `Må utføres etter`: other plan items this one depends on (dependency)
+- Links: avvik events and tiltak events behind the item (many-to-many, visible from both ends), risks
+  (once the risk register exists), cases, attachments
+- `Mulig allerede dekket av` is import-only: used while importing to merge items, not stored
+
+*Trigger* is a **fixed list**, because each value needs its own handling later (Årshjul, calendar):
+- `Årshjul: Fast`: has a fixed date or phase in the Årshjul (Årshjul to come into the app)
+- `Årshjul: Sjekk av vedlikeholdsplan`: the plan review itself is the trigger; the work is started
+  when the plan is reviewed at its set time of the year
+- `Fordeles styremøte i januar`: ad-hoc, for the start-up phase of the revised plan; mostly one-off
+  and light work
+- `Dugnad 2027`: one of the 2027 dugnads, spring or autumn (overlaps with `Utføres av`). These items
+  are planned in detail now, for this year's dugnad. Items for dugnads in later years are not:
+  they are revisited and planned in detail when that year arrives
+- `Under arbeid`: already triggered before the plan was made
+- Import rules: `Utgår` items are not imported; `Duplikat?` items are held back for review (the
+  comment explains the suspected duplicate)
+- Later link-ups: Årshjul, Google Calendar
+
+*Screens (first version)*
+- **Table**: ID, Område, Anlegg, Tiltak, Tiltakstype, Utføres av, Trigger, Sist utført, Intervall,
+  Neste år, Kostnad per gang. Items without a cost stay in the table
+- **Detail**: opens from the right with the table still visible; shows every field and the links
+- **Year-by-year cost**: stacked bar per year, one segment per item, the table fields on hover.
+  Cost in year Y: `Kostnad per gang` when Y ≥ `Neste år` and (Y − `Neste år`) is a multiple of
+  `Intervall`; a single occurrence when there is no interval; an interval under one year gives
+  cost ÷ interval every year from `Neste år`. `Andelseier` items cost the co-op nothing and are
+  excluded; items **without a cost are left out of the chart only**. Cash, fund and loans come in
+  a later iteration
+
+*Documentation and archive*
+- The text-only index of the full scanned archive (OCR text, file name, year, document type) is
+  imported and searchable; the archive documents themselves stay outside the app for now because of
+  disk space. Links to the Google archive come later, with Google sign-in
+- Findings from the archive are recorded per document (file, page, amount, readability, checked
+  by) and attach to the plan items and documentation gaps they concern
+- Working files with real data are never stored in the repository
 
 **Excel export**
 - The HMS view offers "Eksporter til Excel", producing an `.xlsx` of the currently filtered set
