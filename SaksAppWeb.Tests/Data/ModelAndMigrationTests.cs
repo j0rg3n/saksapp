@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using SaksAppWeb.Data;
 using Xunit;
 
@@ -36,5 +38,29 @@ public class ModelAndMigrationTests : IDisposable
         await using var db = Create();
         Assert.False(db.Database.HasPendingModelChanges(),
             "The model differs from the latest migration snapshot: add a migration.");
+    }
+
+    [Fact]
+    public async Task AvvikTiltakFieldsMigration_OpensExistingAvvikOnly_AndKeepsTheRows()
+    {
+        await using var db = Create();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("AddPlanItems"); // the schema before the avvik/tiltak fields
+
+        await db.Database.ExecuteSqlRawAsync(@"
+            INSERT INTO CaseEvents (CreatedAt, Content, Category, IsDeleted) VALUES
+              ('2026-01-01 00:00:00+00:00', 'Eksempel avvik', 'avvik', 0),
+              ('2026-01-02 00:00:00+00:00', 'Eksempel tiltak', 'tiltak', 0),
+              ('2026-01-03 00:00:00+00:00', 'Eksempel generelt', 'general', 0)");
+
+        await db.Database.MigrateAsync();
+
+        var rows = await db.CaseEvents.AsNoTracking().OrderBy(e => e.Id)
+            .Select(e => new { e.Category, e.Status, e.ClosedAtIsEstimate, e.IsRecurring }).ToListAsync();
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("open", rows[0].Status);
+        Assert.Null(rows[1].Status);
+        Assert.Null(rows[2].Status);
+        Assert.All(rows, r => { Assert.False(r.ClosedAtIsEstimate); Assert.False(r.IsRecurring); });
     }
 }

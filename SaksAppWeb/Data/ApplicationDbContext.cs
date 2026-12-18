@@ -45,6 +45,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CaseEventAttachment> CaseEventAttachments => Set<CaseEventAttachment>();
     public DbSet<MeetingEventLink> MeetingEventLinks => Set<MeetingEventLink>();
 
+    public DbSet<ClassificationValue> ClassificationValues => Set<ClassificationValue>();
+    public DbSet<CaseEventClassification> CaseEventClassifications => Set<CaseEventClassification>();
+    public DbSet<CaseEventRelation> CaseEventRelations => Set<CaseEventRelation>();
+
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
     public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
     public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
@@ -69,6 +73,51 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<CaseEventCase>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<CaseEventAttachment>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<MeetingEventLink>().HasQueryFilter(x => !x.IsDeleted);
+        builder.Entity<CaseEventClassification>().HasQueryFilter(x => !x.CaseEvent.IsDeleted);
+        builder.Entity<CaseEventRelation>().HasQueryFilter(x => !x.AvvikEvent.IsDeleted && !x.TiltakEvent.IsDeleted);
+
+        builder.Entity<CaseEvent>(b =>
+        {
+            // Database-level defaults, so raw-SQL inserts (data migrations, imports) need not name the new columns.
+            b.Property(x => x.ClosedAtIsEstimate).HasDefaultValue(false);
+            b.Property(x => x.IsRecurring).HasDefaultValue(false);
+        });
+
+        builder.Entity<ClassificationValue>(b =>
+        {
+            b.HasIndex(x => new { x.Dimension, x.Name }).IsUnique();
+        });
+
+        builder.Entity<CaseEventClassification>(b =>
+        {
+            b.HasIndex(x => new { x.CaseEventId, x.ClassificationValueId }).IsUnique();
+
+            b.HasOne(x => x.CaseEvent)
+                .WithMany(x => x.Classifications)
+                .HasForeignKey(x => x.CaseEventId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.ClassificationValue)
+                .WithMany()
+                .HasForeignKey(x => x.ClassificationValueId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<CaseEventRelation>(b =>
+        {
+            b.HasIndex(x => new { x.AvvikEventId, x.TiltakEventId }).IsUnique();
+
+            b.HasOne(x => x.AvvikEvent)
+                .WithMany(x => x.TiltakRelations)
+                .HasForeignKey(x => x.AvvikEventId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.TiltakEvent)
+                .WithMany(x => x.AvvikRelations)
+                .HasForeignKey(x => x.TiltakEventId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         builder.Entity<PlanItem>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<PlanItemDependency>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.DependsOnPlanItem.IsDeleted);
 

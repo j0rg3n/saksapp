@@ -444,6 +444,18 @@ namespace SaksAppWeb.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("ClosedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ClosedAtIsEstimate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ClosedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -465,6 +477,14 @@ namespace SaksAppWeb.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsRecurring")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ProposedSolutions")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Source")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
@@ -475,6 +495,10 @@ namespace SaksAppWeb.Data.Migrations
 
                     b.Property<string>("SourceSenderId")
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -545,6 +569,87 @@ namespace SaksAppWeb.Data.Migrations
                         .HasFilter("\"IsDeleted\" = 0");
 
                     b.ToTable("CaseEventCases");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.CaseEventClassification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CaseEventId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClassificationValueId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassificationValueId");
+
+                    b.HasIndex("CaseEventId", "ClassificationValueId")
+                        .IsUnique();
+
+                    b.ToTable("CaseEventClassifications");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.CaseEventRelation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AvvikEventId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TiltakEventId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TiltakEventId");
+
+                    b.HasIndex("AvvikEventId", "TiltakEventId")
+                        .IsUnique();
+
+                    b.ToTable("CaseEventRelations");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.ClassificationValue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Dimension", "Name")
+                        .IsUnique();
+
+                    b.ToTable("ClassificationValues");
                 });
 
             modelBuilder.Entity("SaksAppWeb.Models.Meeting", b =>
@@ -1163,6 +1268,44 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("CaseEvent");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.CaseEventClassification", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.CaseEvent", "CaseEvent")
+                        .WithMany("Classifications")
+                        .HasForeignKey("CaseEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.ClassificationValue", "ClassificationValue")
+                        .WithMany()
+                        .HasForeignKey("ClassificationValueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CaseEvent");
+
+                    b.Navigation("ClassificationValue");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.CaseEventRelation", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.CaseEvent", "AvvikEvent")
+                        .WithMany("TiltakRelations")
+                        .HasForeignKey("AvvikEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.CaseEvent", "TiltakEvent")
+                        .WithMany("AvvikRelations")
+                        .HasForeignKey("TiltakEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AvvikEvent");
+
+                    b.Navigation("TiltakEvent");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.MeetingCase", b =>
                 {
                     b.HasOne("SaksAppWeb.Models.BoardCase", "BoardCase")
@@ -1330,9 +1473,15 @@ namespace SaksAppWeb.Data.Migrations
                 {
                     b.Navigation("Attachments");
 
+                    b.Navigation("AvvikRelations");
+
                     b.Navigation("Cases");
 
+                    b.Navigation("Classifications");
+
                     b.Navigation("MeetingLink");
+
+                    b.Navigation("TiltakRelations");
                 });
 
             modelBuilder.Entity("SaksAppWeb.Models.PlanItem", b =>
