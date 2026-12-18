@@ -92,6 +92,7 @@ public class CaseEventFormsIntegrationTests : IClassFixture<PentestWebApplicatio
         var avvikPage = WebUtility.HtmlDecode(await client.GetStringAsync(editUrl));
         Assert.Contains($"#{tiltakId}", avvikPage);
         Assert.Contains("Fjern kobling", avvikPage);
+        Assert.Contains($"confirm('Fjerne koblingen mellom #{avvikId} og #{tiltakId}?')", avvikPage); // removing a link asks first
         var tiltakPage = WebUtility.HtmlDecode(await client.GetStringAsync($"/CaseEvents/Edit/{tiltakId}"));
         Assert.Contains($"#{avvikId}", tiltakPage); // visible from the other end
 

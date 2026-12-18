@@ -96,7 +96,8 @@
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@Model.Id" />
                                 <input type="hidden" name="otherId" value="@l.Id" />
-                                <button class="btn btn-sm btn-outline-danger" type="submit">Fjern kobling</button>
+                                <button class="btn btn-sm btn-outline-danger" type="submit"
+                                        onclick="return confirm('Fjerne koblingen mellom #@Model.Id og #@l.Id?')">Fjern kobling</button>
                             </form>
                         </li>
                     }
