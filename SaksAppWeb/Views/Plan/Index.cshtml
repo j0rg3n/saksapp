@@ -1,0 +1,78 @@
+@using SaksAppWeb.Models
+@using SaksAppWeb.Services
+@model List<PlanItem>
+@{
+    ViewData["Title"] = "Vedlikeholdsplan";
+    int? selectedId = ViewBag.SelectedId as int?;
+    int? priceYear = ViewBag.PriceYear as int?;
+}
+
+<h1 class="h3">Vedlikeholdsplan</h1>
+<form method="get" class="d-flex gap-2 mb-2">
+    <input name="q" value="@ViewBag.Query" class="form-control form-control-sm w-auto" placeholder="Søk i ID, tiltak, område, anlegg" />
+    <button class="btn btn-sm btn-outline-secondary">Søk</button>
+    <span class="text-muted small align-self-center ms-auto">
+        @Model.Count rader@(priceYear is null ? "" : $" · kostnader i {priceYear}-kroner (tusen kr)")
+    </span>
+</form>
+
+<div class="plan-layout d-flex gap-3">
+    <div class="plan-table flex-grow-1" style="min-width:0;overflow-x:auto">
+        <table class="table table-sm table-hover table-striped align-middle small">
+            <thead>
+            <tr>
+                <th>ID</th><th>Område</th><th>Anlegg</th><th>Tiltak</th><th>Tiltakstype</th>
+                <th>Utføres av</th><th>Trigger</th><th class="text-end">Sist utført</th>
+                <th class="text-end">Intervall</th><th class="text-end">Neste år</th><th class="text-end">Kostnad per gang</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var i in Model)
+            {
+                <tr class="@(i.Id == selectedId ? "table-active" : "")" data-plan-id="@i.Id" style="cursor:pointer">
+                    <td class="text-nowrap"><a asp-action="Index" asp-route-id="@i.Id" asp-route-q="@ViewBag.Query" class="plan-link">@i.Code</a></td>
+                    <td>@i.Area</td>
+                    <td>@i.Facility</td>
+                    <td>@i.Title</td>
+                    <td>@i.MeasureType</td>
+                    <td>@i.PerformedBy</td>
+                    <td>@i.Trigger</td>
+                    <td class="text-end">@i.LastPerformedYear</td>
+                    <td class="text-end text-nowrap">@(i.IntervalCount is > 0 ? $"{i.IntervalCount} {PlanLists.UnitLabel(i.IntervalUnit, i.IntervalCount.Value)}" : "")</td>
+                    <td class="text-end">@i.NextYear</td>
+                    <td class="text-end">@(i.CostPerTime?.ToString("0.##"))</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <aside id="plan-detail" class="plan-detail border-start ps-3 @(ViewBag.Selected is null ? "d-none" : "")" style="width:28rem;flex:0 0 28rem">
+        @if (ViewBag.Selected is PlanItem selected)
+        {
+            <partial name="_Details" model="selected" />
+        }
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        // Row click loads the detail panel without leaving the table.
+        document.querySelectorAll('tr[data-plan-id]').forEach(function (row) {
+            row.addEventListener('click', function (e) {
+                if (e.target.closest('a')) return;
+                var id = row.dataset.planId;
+                fetch('@Url.Action("Details", "Plan")?id=' + id)
+                    .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+                    .then(function (html) {
+                        var p = document.getElementById('plan-detail');
+                        p.innerHTML = html;
+                        p.classList.remove('d-none');
+                        document.querySelectorAll('tr.table-active').forEach(function (t) { t.classList.remove('table-active'); });
+                        row.classList.add('table-active');
+                        history.replaceState(null, '', '?id=' + id);
+                    });
+            });
+        });
+    </script>
+}

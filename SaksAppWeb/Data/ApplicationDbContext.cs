@@ -45,6 +45,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CaseEventAttachment> CaseEventAttachments => Set<CaseEventAttachment>();
     public DbSet<MeetingEventLink> MeetingEventLinks => Set<MeetingEventLink>();
 
+    public DbSet<PlanItem> PlanItems => Set<PlanItem>();
+    public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
+    public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -65,6 +69,29 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<CaseEventCase>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<CaseEventAttachment>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<MeetingEventLink>().HasQueryFilter(x => !x.IsDeleted);
+        builder.Entity<PlanItem>().HasQueryFilter(x => !x.IsDeleted);
+        builder.Entity<PlanItemDependency>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.DependsOnPlanItem.IsDeleted);
+
+        builder.Entity<PlanItem>(b =>
+        {
+            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = 0");
+            b.Property(x => x.CostPerTime).HasPrecision(12, 2);
+        });
+
+        builder.Entity<PlanItemDependency>(b =>
+        {
+            b.HasIndex(x => new { x.PlanItemId, x.DependsOnPlanItemId }).IsUnique();
+
+            b.HasOne(x => x.PlanItem)
+                .WithMany(x => x.DependsOn)
+                .HasForeignKey(x => x.PlanItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(x => x.DependsOnPlanItem)
+                .WithMany(x => x.RequiredBy)
+                .HasForeignKey(x => x.DependsOnPlanItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<PdfGeneration>(b =>
         {

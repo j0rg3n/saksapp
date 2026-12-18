@@ -1,0 +1,95 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SaksAppWeb.Models;
+
+/// <summary>Fixed lists for plan items. Trigger values each need their own later handling (Årshjul, calendar).</summary>
+public static class PlanLists
+{
+    public static readonly string[] Triggers =
+    [
+        "Årshjul: Fast",
+        "Årshjul: Sjekk av vedlikeholdsplan",
+        "Fordeles styremøte i januar",
+        "Dugnad 2027",
+        "Under arbeid",
+    ];
+
+    public static readonly string[] PerformedBy = ["Leverandør", "Styret", "Dugnad vår", "Dugnad høst", "Andelseier"];
+
+    /// <summary>Cost is not borne by the co-op for these, so they are left out of cost sums.</summary>
+    public const string PerformedByOwner = "Andelseier";
+
+    public const string UnitWeeks = "weeks";
+    public const string UnitMonths = "months";
+    public const string UnitYears = "years";
+    public static readonly string[] IntervalUnits = [UnitWeeks, UnitMonths, UnitYears];
+
+    public static string UnitLabel(string? unit, int count) => unit switch
+    {
+        UnitWeeks => count == 1 ? "uke" : "uker",
+        UnitMonths => count == 1 ? "måned" : "måneder",
+        _ => "år",
+    };
+}
+
+/// <summary>One planned maintenance measure, possibly recurring. Not a CaseEvent: events record what happened.</summary>
+public class PlanItem : SoftDeletableEntity
+{
+    public int Id { get; set; }
+
+    /// <summary>Display ID, e.g. "V-001". Imported as is; new items get the next number.</summary>
+    [MaxLength(20)]
+    public string Code { get; set; } = "";
+
+    [MaxLength(200)] public string? Area { get; set; }
+    [MaxLength(200)] public string? Facility { get; set; }
+
+    public string Title { get; set; } = "";
+
+    [MaxLength(100)] public string? MeasureType { get; set; }
+    [MaxLength(50)] public string? PerformedBy { get; set; }
+    [MaxLength(100)] public string? Trigger { get; set; }
+
+    /// <summary>1–4: 4 law or life/health safety, 3 prevents damage, 2 preventive/economic, 1 comfort.</summary>
+    public int? Priority { get; set; }
+
+    [MaxLength(200)] public string? SuggestedSupplier { get; set; }
+    public string? Comment { get; set; }
+
+    public int? LastPerformedYear { get; set; }
+
+    /// <summary>Interval in <see cref="IntervalUnit"/>s; null = occurs once.</summary>
+    public int? IntervalCount { get; set; }
+    [MaxLength(10)] public string? IntervalUnit { get; set; }
+
+    public int? NextYear { get; set; }
+
+    /// <summary>Thousand kr per occurrence, in the prices of <see cref="PlanSettings.PriceYear"/>.</summary>
+    public decimal? CostPerTime { get; set; }
+    [MaxLength(100)] public string? CostBasis { get; set; }
+
+    /// <summary>Risk reference as plain text until the risk register exists.</summary>
+    [MaxLength(200)] public string? RiskRef { get; set; }
+
+    public ICollection<PlanItemDependency> DependsOn { get; set; } = new List<PlanItemDependency>();
+    public ICollection<PlanItemDependency> RequiredBy { get; set; } = new List<PlanItemDependency>();
+}
+
+/// <summary>"Må utføres etter": <see cref="PlanItemId"/> must be performed after <see cref="DependsOnPlanItemId"/>.</summary>
+public class PlanItemDependency
+{
+    public int Id { get; set; }
+    public int PlanItemId { get; set; }
+    public PlanItem PlanItem { get; set; } = null!;
+    public int DependsOnPlanItemId { get; set; }
+    public PlanItem DependsOnPlanItem { get; set; } = null!;
+}
+
+/// <summary>Single row (Id = 1): plan-wide settings.</summary>
+public class PlanSettings
+{
+    public int Id { get; set; } = 1;
+
+    /// <summary>Year whose prices the costs are stated in; the plan is revised once a year.</summary>
+    public int PriceYear { get; set; } = DateTime.UtcNow.Year;
+}

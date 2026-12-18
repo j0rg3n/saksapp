@@ -919,6 +919,131 @@ namespace SaksAppWeb.Data.Migrations
                     b.ToTable("PdfGenerations");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CostBasis")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CostPerTime")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Facility")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("IntervalCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("IntervalUnit")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("LastPerformedYear")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MeasureType")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("NextYear")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PerformedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Priority")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RiskRef")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SuggestedSupplier")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Trigger")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = 0");
+
+                    b.ToTable("PlanItems");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemDependency", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DependsOnPlanItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DependsOnPlanItemId");
+
+                    b.HasIndex("PlanItemId", "DependsOnPlanItemId")
+                        .IsUnique();
+
+                    b.ToTable("PlanItemDependencies");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.PlanSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PriceYear")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PlanSettings");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -1182,6 +1307,25 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Meeting");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemDependency", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.PlanItem", "DependsOnPlanItem")
+                        .WithMany("RequiredBy")
+                        .HasForeignKey("DependsOnPlanItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.PlanItem", "PlanItem")
+                        .WithMany("DependsOn")
+                        .HasForeignKey("PlanItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DependsOnPlanItem");
+
+                    b.Navigation("PlanItem");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.CaseEvent", b =>
                 {
                     b.Navigation("Attachments");
@@ -1189,6 +1333,13 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Cases");
 
                     b.Navigation("MeetingLink");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItem", b =>
+                {
+                    b.Navigation("DependsOn");
+
+                    b.Navigation("RequiredBy");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,53 @@
+@using SaksAppWeb.Models
+@using SaksAppWeb.Services
+@model PlanItem
+@functions {
+    static string Or(object? v) => v is null || (v is string s && string.IsNullOrWhiteSpace(s)) ? "–" : v.ToString()!;
+}
+<div class="d-flex justify-content-between align-items-start">
+    <h2 class="h5">@Model.Code <span class="fw-normal">@Model.Title</span></h2>
+    <a asp-action="Index" class="btn-close" aria-label="Lukk"></a>
+</div>
+<dl class="row small mb-2">
+    <dt class="col-5">Område</dt><dd class="col-7">@Or(Model.Area)</dd>
+    <dt class="col-5">Anlegg</dt><dd class="col-7">@Or(Model.Facility)</dd>
+    <dt class="col-5">Tiltakstype</dt><dd class="col-7">@Or(Model.MeasureType)</dd>
+    <dt class="col-5">Utføres av</dt><dd class="col-7">@Or(Model.PerformedBy)</dd>
+    <dt class="col-5">Trigger</dt><dd class="col-7">@Or(Model.Trigger)</dd>
+    <dt class="col-5">Prioritet</dt><dd class="col-7">@Or(Model.Priority)</dd>
+    <dt class="col-5">Foreslått leverandør</dt><dd class="col-7">@Or(Model.SuggestedSupplier)</dd>
+    <dt class="col-5">Sist utført</dt><dd class="col-7">@Or(Model.LastPerformedYear)</dd>
+    <dt class="col-5">Intervall</dt>
+    <dd class="col-7">@(Model.IntervalCount is > 0 ? $"{Model.IntervalCount} {PlanLists.UnitLabel(Model.IntervalUnit, Model.IntervalCount.Value)}" : "–")</dd>
+    <dt class="col-5">Neste år</dt><dd class="col-7">@Or(Model.NextYear)</dd>
+    <dt class="col-5">Kostnad per gang</dt><dd class="col-7">@(Model.CostPerTime is null ? "–" : $"{Model.CostPerTime:0.##} tusen kr")</dd>
+    <dt class="col-5">Kostnadsgrunnlag</dt><dd class="col-7">@Or(Model.CostBasis)</dd>
+    <dt class="col-5">Risiko</dt><dd class="col-7">@Or(Model.RiskRef)</dd>
+</dl>
+@if (!string.IsNullOrWhiteSpace(Model.Comment))
+{
+    <h3 class="h6">Kommentar</h3>
+    <p class="small" style="white-space:pre-wrap">@Model.Comment</p>
+}
+<h3 class="h6">Må utføres etter</h3>
+@if (Model.DependsOn.Count == 0) { <p class="small text-muted">Ingen</p> }
+else
+{
+    <ul class="small">
+        @foreach (var d in Model.DependsOn)
+        {
+            <li><a asp-action="Index" asp-route-id="@d.DependsOnPlanItemId">@d.DependsOnPlanItem.Code</a> @d.DependsOnPlanItem.Title</li>
+        }
+    </ul>
+}
+@if (Model.RequiredBy.Count > 0)
+{
+    <h3 class="h6">Må gjøres før</h3>
+    <ul class="small">
+        @foreach (var d in Model.RequiredBy)
+        {
+            <li><a asp-action="Index" asp-route-id="@d.PlanItemId">@d.PlanItem.Code</a> @d.PlanItem.Title</li>
+        }
+    </ul>
+}
+<p class="small text-muted">Koblinger til avvik og tiltak kommer når avvik/tiltak har fått koblingsfeltene.</p>
