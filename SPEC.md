@@ -299,6 +299,8 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   registered while the deviation is still open
 - The HMS view filters by status and defaults to showing open `avvik`
 - Status applies only to `avvik`; `tiltak` events have no status of their own
+- Event log, avvik view: status buttons **Åpne** (default), **Lukkede** and **Alle**; any other value
+  falls back to open. The other views (all events, tiltak, generelt) have no status filter
 
 **Proposed solutions**
 - `avvik` have an optional free-text field `ProposedSolutions` ("Løsninger som bør vurderes"):
@@ -431,8 +433,14 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Cells beginning with `=`, `+`, `-`, `@` are prefixed with `'` to prevent spreadsheet formula injection
   (does not apply to numeric columns)
 - Authenticated users only; file name `avvik-tiltak-YYYY-MM-DD.csv`
-- Once avvik–tiltak linking, status and classification exist, columns for them are added to this export
-  (status, recurring flag, closed date, proposed solutions, classification names and IDs, linked event Ids `,`-separated)
+- Status, classification and pairing columns, appended after the attachment columns: `Status`
+  (`open`/`closed`, empty for tiltak), `ClosedAt` (`yyyy-MM-dd`), `ClosedAtIsEstimate`, `ClosedByUserId`,
+  `IsRecurring`, `ProposedSolutions`, `AreaNames`/`AreaIds`, `FacilityNames`/`FacilityIds` and
+  `ClassCategoryNames`/`ClassCategoryIds` (the Kategori classification, named so it is not confused with
+  the event `Category`), and `LinkedEventIds`. Names and IDs are `|`-separated like the other list
+  columns, in the order of the admin list; `LinkedEventIds` is `,`-separated ascending, the same format as
+  the pairing cell of the review spreadsheet. Links to soft-deleted events are kept, as for the other
+  soft-deleted data
 
 ### PDF Generation
 

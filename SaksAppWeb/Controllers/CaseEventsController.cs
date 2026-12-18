@@ -51,7 +51,7 @@ public class CaseEventsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? category, CancellationToken ct)
+    public async Task<IActionResult> Index(string? category, string? status, CancellationToken ct)
     {
         var q = _db.CaseEvents.AsNoTracking()
             .Include(x => x.Cases).ThenInclude(x => x.BoardCase)
@@ -60,6 +60,15 @@ public class CaseEventsController : Controller
 
         if (!string.IsNullOrWhiteSpace(category))
             q = q.Where(x => x.Category == category);
+
+        // Status filter, avvik only (tiltak have no status). The avvik view shows open avvik unless told otherwise.
+        string? statusFilter = null;
+        if (category == CaseEventCategories.Avvik)
+        {
+            statusFilter = status is "all" or CaseEventStatuses.Closed ? status : CaseEventStatuses.Open;
+            if (statusFilter != "all")
+                q = q.Where(x => x.Status == statusFilter);
+        }
 
         var events = (await q.ToListAsync(ct))
             .OrderByDescending(x => x.CreatedAt)
@@ -109,7 +118,7 @@ public class CaseEventsController : Controller
                 .OrderBy(x => x.Id).ToList()
         }).ToList();
 
-        return View(new CaseEventIndexVm { Events = rows, CategoryFilter = category });
+        return View(new CaseEventIndexVm { Events = rows, CategoryFilter = category, StatusFilter = statusFilter });
     }
 
     [HttpGet]

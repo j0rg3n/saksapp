@@ -259,7 +259,7 @@ public class CaseEventsAvvikTiltakTests : IDisposable
         var t = await CreateEvent(CaseEventCategories.Tiltak);
         await new CaseEventWorkflowService(_db).LinkAsync(a.Id, t.Id, null);
 
-        var vm = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(null, CancellationToken.None)).Model);
+        var vm = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(null, null, CancellationToken.None)).Model);
         var rowA = vm.Events.Single(r => r.Id == a.Id);
         var rowT = vm.Events.Single(r => r.Id == t.Id);
         Assert.Equal("open", rowA.Status);
@@ -267,6 +267,32 @@ public class CaseEventsAvvikTiltakTests : IDisposable
         Assert.Equal("Område A", Assert.Single(rowA.Classifications).Name);
         Assert.Equal(t.Id, Assert.Single(rowA.LinkedEvents).Id);
         Assert.Equal(a.Id, Assert.Single(rowT.LinkedEvents).Id);
+    }
+
+    [Fact]
+    public async Task Index_AvvikViewShowsOpenAvvikByDefault_AndCanShowClosedOrAll()
+    {
+        var open = await CreateEvent(CaseEventCategories.Avvik);
+        var closed = await CreateEvent(CaseEventCategories.Avvik);
+        var vm = EditVm(closed); vm.Status = CaseEventStatuses.Closed; vm.ClosedAt = new DateOnly(2025, 3, 1);
+        await _controller.Edit(vm, CancellationToken.None);
+        _db.ChangeTracker.Clear();
+        var tiltak = await CreateEvent(CaseEventCategories.Tiltak);
+
+        async Task<(string ids, string? filter)> View(string? category, string? status)
+        {
+            var model = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(category, status, CancellationToken.None)).Model);
+            return (string.Join(",", model.Events.Select(e => e.Id).OrderBy(x => x)), model.StatusFilter);
+        }
+
+        Assert.Equal(($"{open.Id}", "open"), await View("avvik", null));            // default: open only
+        Assert.Equal(($"{open.Id}", "open"), await View("avvik", "nonsense"));      // unknown value falls back to the default
+        Assert.Equal(($"{closed.Id}", "closed"), await View("avvik", "closed"));
+        Assert.Equal(($"{open.Id},{closed.Id}", "all"), await View("avvik", "all"));
+
+        // Other views are not filtered by status (tiltak have none) and show no status filter
+        Assert.Equal(($"{open.Id},{closed.Id},{tiltak.Id}", (string?)null), await View(null, "open"));
+        Assert.Equal(($"{tiltak.Id}", (string?)null), await View("tiltak", "closed"));
     }
 
     // --- The rule that holds on every path that saves events ----------------------------------------------

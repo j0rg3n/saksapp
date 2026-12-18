@@ -35,6 +35,19 @@
        asp-action="Index" asp-route-category="general">Generelt</a>
 </div>
 
+@if (Model.StatusFilter is not null)
+{
+    <div class="mb-3 d-flex gap-2 align-items-center">
+        <span class="small text-muted">Status:</span>
+        <a class="btn btn-sm @(Model.StatusFilter == "open" ? "btn-secondary" : "btn-outline-secondary")"
+           asp-action="Index" asp-route-category="avvik" asp-route-status="open">Åpne</a>
+        <a class="btn btn-sm @(Model.StatusFilter == "closed" ? "btn-secondary" : "btn-outline-secondary")"
+           asp-action="Index" asp-route-category="avvik" asp-route-status="closed">Lukkede</a>
+        <a class="btn btn-sm @(Model.StatusFilter == "all" ? "btn-secondary" : "btn-outline-secondary")"
+           asp-action="Index" asp-route-category="avvik" asp-route-status="all">Alle</a>
+    </div>
+}
+
 @if (!Model.Events.Any())
 {
     <div class="text-muted">Ingen hendelser registrert.</div>

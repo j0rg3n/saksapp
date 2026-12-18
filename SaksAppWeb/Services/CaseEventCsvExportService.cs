@@ -23,8 +23,14 @@ public class CaseEventCsvExportService : ICaseEventCsvExportService
         "Source", "SourceGroupId", "SourceSenderId",
         "IsDeleted", "DeletedAt", "DeletedByUserId",
         "CaseIds", "CaseNumbers", "CaseTitles",
-        "AttachmentIds", "AttachmentFileNames", "AttachmentContentTypes", "AttachmentSizes"
+        "AttachmentIds", "AttachmentFileNames", "AttachmentContentTypes", "AttachmentSizes",
+        "Status", "ClosedAt", "ClosedAtIsEstimate", "ClosedByUserId", "IsRecurring", "ProposedSolutions",
+        "AreaNames", "AreaIds", "FacilityNames", "FacilityIds", "ClassCategoryNames", "ClassCategoryIds",
+        "LinkedEventIds"
     ];
+
+    /// <summary>Linked event Ids use ',' like the pairing cell of the review spreadsheet.</summary>
+    private const string IdListSeparator = ",";
 
     private readonly ApplicationDbContext _db;
     private readonly IUserDisplayService _userDisplay;
@@ -65,6 +71,17 @@ public class CaseEventCsvExportService : ICaseEventCsvExportService
             })
             .ToListAsync(ct);
 
+        // Soft-deleted events are exported and marked, so their classification and links are kept as well.
+        var classifications = await _db.CaseEventClassifications.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => eventIds.Contains(c.CaseEventId))
+            .Select(c => new { c.CaseEventId, c.ClassificationValue.Dimension, c.ClassificationValue.Id, c.ClassificationValue.Name, c.ClassificationValue.SortOrder })
+            .ToListAsync(ct);
+
+        var relations = await _db.CaseEventRelations.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => eventIds.Contains(r.AvvikEventId) || eventIds.Contains(r.TiltakEventId))
+            .Select(r => new { r.AvvikEventId, r.TiltakEventId })
+            .ToListAsync(ct);
+
         var userIds = events
             .Select(e => e.CreatedByUserId)
             .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -75,6 +92,7 @@ public class CaseEventCsvExportService : ICaseEventCsvExportService
 
         var casesByEvent = caseLinks.ToLookup(x => x.CaseEventId);
         var attachmentsByEvent = attachmentLinks.ToLookup(x => x.CaseEventId);
+        var classificationsByEvent = classifications.ToLookup(x => x.CaseEventId);
 
         var sb = new StringBuilder();
         AppendRow(sb, Header);
@@ -83,6 +101,19 @@ public class CaseEventCsvExportService : ICaseEventCsvExportService
         {
             var cases = casesByEvent[e.Id].OrderBy(x => x.CaseNumber).ThenBy(x => x.Id).ToList();
             var attachments = attachmentsByEvent[e.Id].OrderBy(x => x.Id).ToList();
+
+            var linkedIds = relations
+                .Where(r => r.AvvikEventId == e.Id || r.TiltakEventId == e.Id)
+                .Select(r => r.AvvikEventId == e.Id ? r.TiltakEventId : r.AvvikEventId)
+                .OrderBy(x => x).ToList();
+
+            List<(int Id, string Name)> ValuesOf(string dimension) => classificationsByEvent[e.Id]
+                .Where(c => c.Dimension == dimension)
+                .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
+                .Select(c => (c.Id, c.Name)).ToList();
+            var areas = ValuesOf(ClassificationDimensions.Area);
+            var facilities = ValuesOf(ClassificationDimensions.Facility);
+            var kategorier = ValuesOf(ClassificationDimensions.Category);
 
             string? creatorName = null;
             if (e.CreatedByUserId is not null)
@@ -108,7 +139,20 @@ public class CaseEventCsvExportService : ICaseEventCsvExportService
                 Join(attachments.Select(x => Num(x.Id))),
                 Join(attachments.Select(x => Text(x.OriginalFileName))),
                 Join(attachments.Select(x => Text(x.ContentType))),
-                Join(attachments.Select(x => Num(x.SizeBytes)))
+                Join(attachments.Select(x => Num(x.SizeBytes))),
+                Text(e.Status),
+                e.ClosedAt is { } closed ? closed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
+                e.ClosedAtIsEstimate ? "true" : "false",
+                Text(e.ClosedByUserId),
+                e.IsRecurring ? "true" : "false",
+                Text(e.ProposedSolutions),
+                Join(areas.Select(x => Text(x.Name))),
+                Join(areas.Select(x => Num(x.Id))),
+                Join(facilities.Select(x => Text(x.Name))),
+                Join(facilities.Select(x => Num(x.Id))),
+                Join(kategorier.Select(x => Text(x.Name))),
+                Join(kategorier.Select(x => Num(x.Id))),
+                string.Join(IdListSeparator, linkedIds.Select(x => Num(x)))
             ]);
         }
 

@@ -6,6 +6,9 @@ public class CaseEventIndexVm
 {
     public IReadOnlyList<CaseEventRowVm> Events { get; set; } = new List<CaseEventRowVm>();
     public string? CategoryFilter { get; set; }
+
+    /// <summary>Avvik view only: "open", "closed" or "all"; null in the other views.</summary>
+    public string? StatusFilter { get; set; }
 }
 
 public class CaseEventRowVm
