@@ -84,4 +84,21 @@ public class PlanCostServiceTests
         Assert.Equal(new[] { "V-010", "V-020" }, years[0].Segments.Select(s => s.Item.Code));
         Assert.Equal(5m, years[1].Total);
     }
+
+    [Fact]
+    public void ThirteenMonths_HitsEveryOccurrenceYear()
+    {
+        // 13/12 has no exact decimal form; floor(k * 13/12) must still be computed exactly
+        var item = new PlanItem { CostPerTime = 10, NextYear = 2030, IntervalCount = 13, IntervalUnit = "months" };
+        var hits = Enumerable.Range(2030, 20).Where(y => PlanCostService.CostInYear(item, y) > 0).ToList();
+        Assert.Equal(Enumerable.Range(0, 20).Select(k => 2030 + (k * 13) / 12).Where(y => y < 2050).Distinct().ToList(), hits);
+    }
+
+    [Fact]
+    public void SixtyWeeks_HitsEveryOccurrenceYear()
+    {
+        var item = new PlanItem { CostPerTime = 10, NextYear = 2030, IntervalCount = 60, IntervalUnit = "weeks" };
+        var hits = Enumerable.Range(2030, 20).Where(y => PlanCostService.CostInYear(item, y) > 0).ToList();
+        Assert.Equal(Enumerable.Range(0, 20).Select(k => 2030 + (k * 60) / 52).Where(y => y < 2050).Distinct().ToList(), hits);
+    }
 }

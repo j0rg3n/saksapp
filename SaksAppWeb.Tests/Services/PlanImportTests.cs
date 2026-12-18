@@ -32,6 +32,13 @@ public class PlanSheetParserTests
     }
 
     [Fact]
+    public void ARowWithATitleButNoId_IsAProblem_NotSilentlyDropped()
+    {
+        var blank = PlanRow("V-001").ToList(); blank[0] = null;
+        Assert.Contains(Parse(PlanBook(blank)).Problems, p => p.Contains("(tom)"));
+    }
+
+    [Fact]
     public void InvalidIdAndMissingColumns_AreProblems()
     {
         Assert.Contains(Parse(PlanBook(PlanRow("X-1"))).Problems, p => p.Contains("X-1"));
@@ -224,6 +231,24 @@ public class PlanImportServiceTests : IDisposable
         var item = await _db.PlanItems.Include(p => p.Areas).ThenInclude(a => a.ClassificationValue).SingleAsync();
         Assert.Equal(("Endret", "Loft"), (item.Title, item.AreaText));
         Assert.Single(await _db.PlanItems.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Apply_Overwrite_KeepsExistingRiskLinks()
+    {
+        await _svc.ApplyAsync(Sheet(PlanRow("V-001", risk: "R-001")), [], false);
+        var risk = new RiskItem { Code = "R-001", Title = "Eksempel" };
+        _db.RiskItems.Add(risk); _db.SaveChanges();
+        await RiskLinker.RelinkAsync(_db);
+        // a link made by hand in the app, not named in the sheet
+        var other = new RiskItem { Code = "R-002", Title = "Annen" };
+        _db.RiskItems.Add(other); _db.SaveChanges();
+        var plan = _db.PlanItems.Single(); _db.PlanItemRisks.Add(new PlanItemRisk { PlanItemId = plan.Id, RiskItemId = other.Id }); _db.SaveChanges();
+
+        await _svc.ApplyAsync(Sheet(PlanRow("V-001", risk: "R-001")), [], overwrite: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(2, await _db.PlanItemRisks.CountAsync());
     }
 
     [Fact]

@@ -83,8 +83,8 @@ public static class PlanSheetParser
             var code = Text(id);
             if (code is null || !Regex.IsMatch(code, @"^V-\d+$", RegexOptions.IgnoreCase))
             {
-                // A mistyped ID on a row that has data is a problem; a note under the table (no title) is not
-                if (code is not null && Text(title) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code}» er ikke en gyldig plan-ID (forventet V-nnn).");
+                // A mistyped or missing ID on a row that has data is a problem; a note under the table (no title) is not
+                if (Text(title) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code ?? "(tom)"}» er ikke en gyldig plan-ID (forventet V-nnn).");
                 continue;
             }
 
@@ -384,8 +384,7 @@ public class PlanImportService
                 if (!overwrite) { skippedExisting++; continue; }
                 item = found; updated++;
                 _db.PlanItemAreas.RemoveRange(item.Areas); _db.PlanItemEvents.RemoveRange(item.Events); _db.PlanItemDependencies.RemoveRange(item.DependsOn);
-                _db.PlanItemRisks.RemoveRange(item.Risks);
-                item.Areas.Clear(); item.Events.Clear(); item.DependsOn.Clear(); item.Risks.Clear();
+                item.Areas.Clear(); item.Events.Clear(); item.DependsOn.Clear();   // risk links stay: RiskLinker only adds the missing ones
             }
             else
             {

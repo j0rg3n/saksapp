@@ -25,7 +25,7 @@ public static class PlanCostService
     private static decimal OccurrencesPerYear(PlanItem item) =>
         (item.IntervalUnit == PlanLists.UnitWeeks ? 52m : 12m) / item.IntervalCount!.Value;
 
-    /// <summary>Last performed + interval, never earlier than <paramref name="earliestYear"/>; null if either is unknown or the interval is under a year.</summary>
+    /// <summary>Last performed + interval, never earlier than <paramref name="earliestYear"/>; null if either is unknown.</summary>
     public static int? ComputeNextYear(PlanItem item, int earliestYear)
     {
         var interval = IntervalYears(item);
@@ -49,8 +49,15 @@ public static class PlanCostService
         if (interval < 1m) return cost * OccurrencesPerYear(item);
 
         // Occurrences fall at NextYear + floor(k * interval); at most one per year since interval >= 1.
-        var k = (int)Math.Ceiling(offset / interval.Value);
-        return (int)Math.Floor(k * interval.Value) == offset ? cost : 0m;
+        // Integer arithmetic: 13 months is not exact as a decimal fraction of a year (13/12), so floor() would be off by one.
+        var (count, perYear) = item.IntervalUnit switch
+        {
+            PlanLists.UnitWeeks => (item.IntervalCount!.Value, 52),
+            PlanLists.UnitMonths => (item.IntervalCount!.Value, 12),
+            _ => (item.IntervalCount!.Value, 1),
+        };
+        var k = (offset * perYear + count - 1) / count;   // ceil(offset * perYear / count)
+        return (k * count) / perYear == offset ? cost : 0m;
     }
 
     public static IReadOnlyList<PlanYearCost> Yearly(IEnumerable<PlanItem> items, int fromYear, int toYear)

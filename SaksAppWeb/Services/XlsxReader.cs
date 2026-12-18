@@ -36,7 +36,7 @@ public sealed class XlsxSheet
 /// </summary>
 public static class XlsxReader
 {
-    public const long MaxEntryBytes = 64L * 1024 * 1024;
+    public const long MaxEntryBytes = 20L * 1024 * 1024;
 
     private static readonly XNamespace M = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static readonly XNamespace R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";

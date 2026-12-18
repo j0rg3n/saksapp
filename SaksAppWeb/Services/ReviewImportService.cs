@@ -138,13 +138,18 @@ public class ReviewImportService
                         {
                             action = StatusAction.Close;
                             closeDate = row.ClosedAt;
+                            if (ev.Status == CaseEventStatuses.Closed && ev.ClosedAt != row.ClosedAt)
+                                Issue(ImportSeverity.Warning, $"Avviket er allerede lukket i appen ({ev.ClosedAt:yyyy-MM-dd}); lukkedatoen settes til {row.ClosedAt:yyyy-MM-dd} fra arket.");
                             if (row.ClosedAt < DateOnly.FromDateTime(ev.CreatedAt.LocalDateTime))
                                 Issue(ImportSeverity.Warning, $"Lukkedatoen {row.ClosedAt:yyyy-MM-dd} er før hendelsen ble registrert ({ev.CreatedAt:yyyy-MM-dd}).");
                             if (row.ClosedAtNote is not null) Issue(ImportSeverity.Info, row.ClosedAtNote);
                         }
                         break;
-                    case "nei": action = StatusAction.Open; break;
-                    case "gjentagende": action = StatusAction.OpenRecurring; break;
+                    case "nei" or "gjentagende":
+                        action = status.Equals("nei", StringComparison.OrdinalIgnoreCase) ? StatusAction.Open : StatusAction.OpenRecurring;
+                        if (ev.Status == CaseEventStatuses.Closed)
+                            Issue(ImportSeverity.Warning, "Avviket er lukket i appen, men arket sier at det er åpent; det gjenåpnes.");
+                        break;
                     default: Issue(ImportSeverity.Warning, $"Ukjent status «{status}» (forventet Ja, Nei, Gjentagende eller I/R); statusen er ikke endret."); break;
                 }
             }
