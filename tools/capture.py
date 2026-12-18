@@ -49,6 +49,9 @@ with sync_playwright() as p:
         page.wait_for_selector("#plan-tip:not(.d-none)")
         page.screenshot(path=f"{out}/plan-cost-hover.png", full_page=True)
 
+    page.goto(f"{base}/Classification")
+    page.screenshot(path=f"{out}/classification-lists.png", full_page=True)
+
     browser.close()
 
 print("captured to", out)
