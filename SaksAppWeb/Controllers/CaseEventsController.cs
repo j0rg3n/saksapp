@@ -51,7 +51,7 @@ public class CaseEventsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? category, string? status, CancellationToken ct)
+    public async Task<IActionResult> Index(string? category, string? status, int? area, CancellationToken ct)
     {
         var q = _db.CaseEvents.AsNoTracking()
             .Include(x => x.Cases).ThenInclude(x => x.BoardCase)
@@ -68,6 +68,17 @@ public class CaseEventsController : Controller
             statusFilter = status is "all" or CaseEventStatuses.Closed ? status : CaseEventStatuses.Open;
             if (statusFilter != "all")
                 q = q.Where(x => x.Status == statusFilter);
+        }
+
+        var areaValues = await _db.ClassificationValues.AsNoTracking()
+            .Where(v => v.Dimension == ClassificationDimensions.Area).OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
+        int? areaFilter = null;
+        if (area is { } a && areaValues.Any(v => v.Id == a))
+        {
+            // A filter on a folder finds everything tagged inside it, and a filter on an area finds items tagged with a folder above it.
+            areaFilter = a;
+            var related = ClassificationTree.RelatedIds(areaValues, a).ToList();
+            q = q.Where(x => x.Classifications.Any(c => related.Contains(c.ClassificationValueId)));
         }
 
         var events = (await q.ToListAsync(ct))
@@ -118,7 +129,9 @@ public class CaseEventsController : Controller
                 .OrderBy(x => x.Id).ToList()
         }).ToList();
 
-        return View(new CaseEventIndexVm { Events = rows, CategoryFilter = category, StatusFilter = statusFilter });
+        return View(new CaseEventIndexVm { Events = rows, CategoryFilter = category, StatusFilter = statusFilter,
+            AreaFilter = areaFilter,
+            AreaOptions = ClassificationTree.Flatten(areaValues.Where(v => v.IsActive || v.Id == areaFilter)).Select(x => new AreaFilterOption(x.Value.Id, x.Value.Name, x.Depth)).ToList() });
     }
 
     [HttpGet]
@@ -421,7 +434,15 @@ public class CaseEventsController : Controller
             .OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
         vm.Options = ClassificationDimensions.All.ToDictionary(
             d => d,
-            d => values.Where(v => v.Dimension == d).Select(v => new ClassificationOption(v.Id, v.Name, v.IsActive)).ToList());
+            d =>
+            {
+                var ofDimension = values.Where(v => v.Dimension == d).ToList();
+                var folders = ofDimension.Where(v => v.ParentId != null).Select(v => v.ParentId!.Value).ToHashSet();
+                // Område in tree order, indented; the other lists are flat
+                return ClassificationTree.Flatten(ofDimension)
+                    .Select(x => new ClassificationOption(x.Value.Id, x.Value.Name, x.Value.IsActive, x.Depth, folders.Contains(x.Value.Id)))
+                    .ToList();
+            });
     }
 
     private async Task LoadLinksAsync(CaseEventEditVm vm, string category, CancellationToken ct)

@@ -11,6 +11,10 @@
     Område, Anlegg og Kategori brukes til å klassifisere avvik og tiltak. En hendelse kan ha flere verdier i hver liste.
     Verdier slettes ikke: de deaktiveres, og hendelser som allerede har dem beholder dem. Å endre et navn endrer det overalt.
 </p>
+<p class="small text-muted">
+    Område er et tre: en verdi kan ligge i en mappe (for eksempel Fellesarealer › Kjeller). Å velge en mappe på en hendelse eller
+    plan-rad betyr hele området, også rom som legges til senere. Navn er unike i hele Område-listen. Flytting tar med alt som ligger inni.
+</p>
 
 @if (TempData["Error"] is string error)
 {
@@ -24,11 +28,12 @@
             <h2 class="h5">@ClassificationDimensions.Label(dim)</h2>
             <table class="table table-sm align-middle">
                 <tbody>
-                @foreach (var row in lists[dim])
+                @for (var idx = 0; idx < lists[dim].Count; idx++)
                 {
+                    var row = lists[dim][idx];
                     var v = row.Value;
                     <tr class="@(v.IsActive ? "" : "text-muted")">
-                        <td>
+                        <td style="padding-left:@(0.5 + row.Depth * 1.5)rem">
                             <form method="post" asp-action="Rename" class="d-flex gap-1">
                                 <input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="dimension" value="@dim" />
                                 <input name="name" value="@v.Name" maxlength="@ClassificationListService.MaxNameLength" class="form-control form-control-sm" aria-label="Navn" />
@@ -36,6 +41,27 @@
                             </form>
                             <span class="small text-muted">@(row.UsedBy == 0 ? "ikke i bruk" : $"brukt på {row.UsedBy} hendelse{(row.UsedBy == 1 ? "" : "r")}")</span>
                             @if (!v.IsActive) { <span class="badge bg-secondary ms-1">deaktivert</span> }
+                            @if (dim == ClassificationDimensions.Area)
+                            {
+                                // Where it can go: top level, or any value that is not itself or inside it
+                                var rows = lists[dim];
+                                var end = idx + 1;
+                                while (end < rows.Count && rows[end].Depth > row.Depth) end++;
+                                <details class="mt-1"><summary class="small text-muted">Flytt…</summary>
+                                <form method="post" asp-action="Reparent" class="d-flex gap-1 mt-1">
+                                    <input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="dimension" value="@dim" />
+                                    <select name="parentId" class="form-select form-select-sm w-auto" aria-label="Flytt @v.Name til">
+                                        <option value="" selected="@(v.ParentId == null)">(øverst)</option>
+                                        @for (var t = 0; t < rows.Count; t++)
+                                        {
+                                            if (t >= idx && t < end) { continue; }
+                                            <option value="@rows[t].Value.Id" selected="@(v.ParentId == rows[t].Value.Id)">@(new string('\u00a0', rows[t].Depth * 3))@rows[t].Value.Name</option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-sm btn-outline-secondary text-nowrap">Flytt</button>
+                                </form>
+                                </details>
+                            }
                         </td>
                         <td class="text-nowrap text-end">
                             <form method="post" asp-action="Move" class="d-inline"><input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="dimension" value="@dim" /><input type="hidden" name="delta" value="-1" /><button class="btn btn-sm btn-outline-secondary" title="Flytt opp" aria-label="Flytt opp">↑</button></form>
@@ -52,6 +78,16 @@
             </table>
             <form method="post" asp-action="Add" class="d-flex gap-1">
                 <input type="hidden" name="dimension" value="@dim" />
+                @if (dim == ClassificationDimensions.Area)
+                {
+                    <select name="parentId" class="form-select form-select-sm w-auto" aria-label="Legg til i mappe">
+                        <option value="">(øverst)</option>
+                        @foreach (var r in lists[dim])
+                        {
+                            <option value="@r.Value.Id">@(new string('\u00a0', r.Depth * 3))@r.Value.Name</option>
+                        }
+                    </select>
+                }
                 <input name="name" maxlength="@ClassificationListService.MaxNameLength" class="form-control form-control-sm" placeholder="Ny verdi" aria-label="Ny verdi i @ClassificationDimensions.Label(dim)" />
                 <button class="btn btn-sm btn-primary text-nowrap">Legg til</button>
             </form>

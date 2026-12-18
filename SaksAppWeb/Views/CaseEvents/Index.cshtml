@@ -24,27 +24,41 @@
 
 <div class="mb-3 d-flex gap-2 flex-wrap">
     <a class="btn btn-sm @(Model.CategoryFilter == null ? "btn-secondary" : "btn-outline-secondary")"
-       asp-action="Index">Alle</a>
+       asp-action="Index" asp-route-area="@Model.AreaFilter">Alle</a>
     <a class="btn btn-sm @(Model.CategoryFilter == "comment" ? "btn-secondary" : "btn-outline-secondary")"
-       asp-action="Index" asp-route-category="comment">Saksmerknad</a>
+       asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="comment">Saksmerknad</a>
     <a class="btn btn-sm @(Model.CategoryFilter == "avvik" ? "btn-danger" : "btn-outline-danger")"
-       asp-action="Index" asp-route-category="avvik">Avvik</a>
+       asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="avvik">Avvik</a>
     <a class="btn btn-sm @(Model.CategoryFilter == "tiltak" ? "btn-warning" : "btn-outline-warning")"
-       asp-action="Index" asp-route-category="tiltak">Tiltak</a>
+       asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="tiltak">Tiltak</a>
     <a class="btn btn-sm @(Model.CategoryFilter == "general" ? "btn-info" : "btn-outline-info")"
-       asp-action="Index" asp-route-category="general">Generelt</a>
+       asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="general">Generelt</a>
 </div>
+
+<form method="get" class="mb-3 d-flex gap-2 align-items-center">
+    @if (Model.CategoryFilter is not null) { <input type="hidden" name="category" value="@Model.CategoryFilter" /> }
+    @if (Model.StatusFilter is not null) { <input type="hidden" name="status" value="@Model.StatusFilter" /> }
+    <label class="small text-muted" for="area">Område:</label>
+    <select id="area" name="area" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+        <option value="">Alle områder</option>
+        @foreach (var o in Model.AreaOptions)
+        {
+            <option value="@o.Id" selected="@(Model.AreaFilter == o.Id)">@(new string('\u00a0', o.Depth * 3))@o.Name</option>
+        }
+    </select>
+    <noscript><button class="btn btn-sm btn-outline-secondary">Vis</button></noscript>
+</form>
 
 @if (Model.StatusFilter is not null)
 {
     <div class="mb-3 d-flex gap-2 align-items-center">
         <span class="small text-muted">Status:</span>
         <a class="btn btn-sm @(Model.StatusFilter == "open" ? "btn-secondary" : "btn-outline-secondary")"
-           asp-action="Index" asp-route-category="avvik" asp-route-status="open">Åpne</a>
+           asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="avvik" asp-route-status="open">Åpne</a>
         <a class="btn btn-sm @(Model.StatusFilter == "closed" ? "btn-secondary" : "btn-outline-secondary")"
-           asp-action="Index" asp-route-category="avvik" asp-route-status="closed">Lukkede</a>
+           asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="avvik" asp-route-status="closed">Lukkede</a>
         <a class="btn btn-sm @(Model.StatusFilter == "all" ? "btn-secondary" : "btn-outline-secondary")"
-           asp-action="Index" asp-route-category="avvik" asp-route-status="all">Alle</a>
+           asp-action="Index" asp-route-area="@Model.AreaFilter" asp-route-category="avvik" asp-route-status="all">Alle</a>
     </div>
 }
 

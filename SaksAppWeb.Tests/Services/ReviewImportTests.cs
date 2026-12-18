@@ -291,6 +291,18 @@ public class ReviewImportServiceTests : IDisposable
         Assert.Contains(plan.Issues, i => i.Severity == ImportSeverity.Warning && i.Message.Contains("før hendelsen ble registrert"));
     }
 
+    [Fact]
+    public async Task Plan_BothOldNamesForAllCommonAreasMeanTheFellesarealerFolder()
+    {
+        var a = AddEvent("avvik");
+        AddValue("area", "Fellesarealer"); AddValue("area", "Kjeller");
+
+        var plan = await _svc.PlanAsync(Sheet(ReviewRow(a, "avvik", area: "Fellesareal (alt!), fellesareal, Kjeller")));
+
+        Assert.Empty(plan.UnknownValues);
+        Assert.Equal(2, plan.Rows.Single().Classification["area"].Distinct().Count()); // the folder once, plus Kjeller
+    }
+
     // --- Apply ------------------------------------------------------------------------------------------------
 
     [Fact]

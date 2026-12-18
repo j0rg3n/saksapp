@@ -9,6 +9,10 @@ public class CaseEventIndexVm
 
     /// <summary>Avvik view only: "open", "closed" or "all"; null in the other views.</summary>
     public string? StatusFilter { get; set; }
+
+    /// <summary>Område filter (a value or folder id); matches along the tree. Null = no filter.</summary>
+    public int? AreaFilter { get; set; }
+    public IReadOnlyList<AreaFilterOption> AreaOptions { get; set; } = new List<AreaFilterOption>();
 }
 
 public class CaseEventRowVm
@@ -32,7 +36,10 @@ public class CaseEventRowVm
 
 public record ClassificationTag(string Dimension, string Name);
 
-public record ClassificationOption(int Id, string Name, bool IsActive);
+public record ClassificationOption(int Id, string Name, bool IsActive, int Depth = 0, bool IsFolder = false);
+
+/// <summary>One entry of an Område filter or picker: the value with its depth in the tree.</summary>
+public record AreaFilterOption(int Id, string Name, int Depth);
 
 public record LinkedEventRow(int Id, string Category, string Snippet, string? Status);
 

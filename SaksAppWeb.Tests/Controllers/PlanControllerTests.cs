@@ -130,4 +130,46 @@ public class PlanControllerTests : IDisposable
         var r = Assert.IsType<List<PlanItem>>(Assert.IsType<ViewResult>(await c.Index(null, "loft")).Model);
         Assert.Equal("Loft, Område A", Assert.Single(r).AreaText);
     }
+
+    [Fact]
+    public async Task Index_AreaFilter_MatchesAlongTheTree()
+    {
+        var common = AreaValue("Fellesarealer");
+        var basement = AreaValue("Kjeller", common.Id);
+        var yard = AreaValue("Bakgård");
+        var a = Add("V-001", "Kjellerjobb"); a.Areas.Clear(); a.Areas.Add(new PlanItemArea { ClassificationValue = basement });
+        var b = Add("V-002", "Hele fellesarealet"); b.Areas.Clear(); b.Areas.Add(new PlanItemArea { ClassificationValue = common });
+        var c = Add("V-003", "Bakgårdsjobb"); c.Areas.Clear(); c.Areas.Add(new PlanItemArea { ClassificationValue = yard });
+        await _db.SaveChangesAsync();
+        var controller = new PlanController(_db);
+
+        async Task<string[]> Codes(int? area) =>
+            Assert.IsType<List<PlanItem>>(Assert.IsType<ViewResult>(await controller.Index(null, null, area)).Model).Select(x => x.Code).ToArray();
+
+        Assert.Equal(new[] { "V-001", "V-002", "V-003" }, await Codes(null));
+        Assert.Equal(new[] { "V-001", "V-002" }, await Codes(common.Id));
+        Assert.Equal(new[] { "V-001", "V-002" }, await Codes(basement.Id)); // item on the folder above also matches
+        Assert.Equal(new[] { "V-003" }, await Codes(yard.Id));
+    }
+
+    [Fact]
+    public void ChartGroup_IsTheTopLevelFolderOfTheFirstArea()
+    {
+        var common = new ClassificationValue { Id = 1, Dimension = "area", Name = "Fellesarealer" };
+        var yard = new ClassificationValue { Id = 2, Dimension = "area", Name = "Bakgård", ParentId = 1 };
+        var shed = new ClassificationValue { Id = 3, Dimension = "area", Name = "Sykkelskur", ParentId = 2 };
+        var pavement = new ClassificationValue { Id = 4, Dimension = "area", Name = "Fortau" };
+        var all = new[] { common, yard, shed, pavement };
+        PlanItem Item(params ClassificationValue[] v)
+        {
+            var i = new PlanItem();
+            foreach (var x in v) i.Areas.Add(new PlanItemArea { ClassificationValueId = x.Id, ClassificationValue = x });
+            return i;
+        }
+
+        Assert.Equal("Fellesarealer", SaksAppWeb.Services.PlanAreaGroups.GroupOf(all, Item(shed)));
+        Assert.Equal("Fortau", SaksAppWeb.Services.PlanAreaGroups.GroupOf(all, Item(shed, pavement))); // the first area by name decides
+        Assert.Equal("Fortau", SaksAppWeb.Services.PlanAreaGroups.GroupOf(all, Item(pavement)));
+        Assert.Equal(SaksAppWeb.Services.PlanAreaGroups.None, SaksAppWeb.Services.PlanAreaGroups.GroupOf(all, Item()));
+    }
 }

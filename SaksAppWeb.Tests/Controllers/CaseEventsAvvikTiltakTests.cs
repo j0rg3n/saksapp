@@ -259,7 +259,7 @@ public class CaseEventsAvvikTiltakTests : IDisposable
         var t = await CreateEvent(CaseEventCategories.Tiltak);
         await new CaseEventWorkflowService(_db).LinkAsync(a.Id, t.Id, null);
 
-        var vm = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(null, null, CancellationToken.None)).Model);
+        var vm = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(null, null, null, CancellationToken.None)).Model);
         var rowA = vm.Events.Single(r => r.Id == a.Id);
         var rowT = vm.Events.Single(r => r.Id == t.Id);
         Assert.Equal("open", rowA.Status);
@@ -281,7 +281,7 @@ public class CaseEventsAvvikTiltakTests : IDisposable
 
         async Task<(string ids, string? filter)> View(string? category, string? status)
         {
-            var model = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(category, status, CancellationToken.None)).Model);
+            var model = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(category, status, null, CancellationToken.None)).Model);
             return (string.Join(",", model.Events.Select(e => e.Id).OrderBy(x => x)), model.StatusFilter);
         }
 
@@ -315,5 +315,39 @@ public class CaseEventsAvvikTiltakTests : IDisposable
         Assert.Null(general.Status);
         Assert.Null(general.ClosedAt);
         Assert.Null(general.ClosedByUserId);
+    }
+
+    [Fact]
+    public async Task Index_AreaFilter_MatchesAlongTheTree_InBothDirections()
+    {
+        var common = new ClassificationValue { Dimension = "area", Name = "Fellesarealer" };
+        _db.ClassificationValues.Add(common);
+        await _db.SaveChangesAsync();
+        var basement = new ClassificationValue { Dimension = "area", Name = "Kjeller", ParentId = common.Id };
+        var loft = new ClassificationValue { Dimension = "area", Name = "Loft", ParentId = common.Id };
+        var outside = new ClassificationValue { Dimension = "area", Name = "Fortau" };
+        _db.ClassificationValues.AddRange(basement, loft, outside);
+        await _db.SaveChangesAsync();
+
+        async Task<int> Tagged(ClassificationValue v)
+        {
+            var e = await CreateEvent(CaseEventCategories.Tiltak);
+            _db.CaseEventClassifications.Add(new CaseEventClassification { CaseEventId = e.Id, ClassificationValueId = v.Id });
+            await _db.SaveChangesAsync();
+            return e.Id;
+        }
+        var inBasement = await Tagged(basement); var inCommon = await Tagged(common); var inLoft = await Tagged(loft); var onPavement = await Tagged(outside);
+
+        async Task<int[]> Ids(int? area)
+        {
+            var model = Assert.IsType<CaseEventIndexVm>(Assert.IsType<ViewResult>(await _controller.Index(null, null, area, CancellationToken.None)).Model);
+            return model.Events.Select(e => e.Id).OrderBy(x => x).ToArray();
+        }
+
+        Assert.Equal(new[] { inBasement, inCommon, inLoft, onPavement }.OrderBy(x => x), await Ids(null));
+        Assert.Equal(new[] { inBasement, inCommon, inLoft }.OrderBy(x => x), await Ids(common.Id)); // the folder finds what is inside it
+        Assert.Equal(new[] { inBasement, inCommon }.OrderBy(x => x), await Ids(basement.Id));       // an area also finds items tagged with its folder
+        Assert.Equal(new[] { onPavement }, await Ids(outside.Id));
+        Assert.Equal(4, (await Ids(9999)).Length);                                                  // unknown filter value: no filter
     }
 }

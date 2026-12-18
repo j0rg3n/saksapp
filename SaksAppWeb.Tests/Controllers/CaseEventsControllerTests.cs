@@ -59,7 +59,7 @@ public class CaseEventsControllerTests : IDisposable
             new CaseEvent { Category = "meeting", Content = "Meeting (excluded)", CreatedAt = DateTimeOffset.UtcNow });
         await _db.SaveChangesAsync();
 
-        var result = await _controller.Index(null, null, CancellationToken.None) as ViewResult;
+        var result = await _controller.Index(null, null, null, CancellationToken.None) as ViewResult;
 
         var vm = Assert.IsType<CaseEventIndexVm>(result!.Model);
         // Should return all non-meeting events (3 events)
@@ -76,7 +76,7 @@ public class CaseEventsControllerTests : IDisposable
             new CaseEvent { Category = "tiltak", Content = "Tiltak", CreatedAt = DateTimeOffset.UtcNow });
         await _db.SaveChangesAsync();
 
-        var result = await _controller.Index("tiltak", null, CancellationToken.None) as ViewResult;
+        var result = await _controller.Index("tiltak", null, null, CancellationToken.None) as ViewResult;
 
         var vm = Assert.IsType<CaseEventIndexVm>(result!.Model);
         Assert.Single(vm.Events);

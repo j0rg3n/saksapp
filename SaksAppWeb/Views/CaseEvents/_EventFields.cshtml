@@ -15,16 +15,20 @@
             var selected = Model.IdsFor(dim);
             <div class="col-md-4">
                 <label class="form-label">@ClassificationDimensions.Label(dim)</label>
+                @if (dim == ClassificationDimensions.Area)
+                {
+                    <div class="form-text mt-0 mb-1">Å velge en mappe betyr hele området, også rom som legges til senere.</div>
+                }
                 @if (options.Count == 0)
                 {
                     <div class="form-text">Ingen verdier ennå. En administrator legger dem til under «Lister».</div>
                 }
-                <div style="max-height:14rem;overflow:auto">
+                <div style="max-height:@(dim == ClassificationDimensions.Area ? "24rem" : "14rem");overflow:auto">
                     @foreach (var opt in options)
                     {
-                        <div class="form-check">
+                        <div class="form-check" style="margin-left:@(opt.Depth * 1.25)rem">
                             <input class="form-check-input" type="checkbox" id="@(dim)-@opt.Id" name="@Model.FieldFor(dim)" value="@opt.Id" @(selected.Contains(opt.Id) ? "checked" : null) />
-                            <label class="form-check-label @(opt.IsActive ? "" : "text-muted")" for="@(dim)-@opt.Id">@opt.Name@(opt.IsActive ? "" : " (deaktivert)")</label>
+                            <label class="form-check-label @(opt.IsActive ? "" : "text-muted") @(opt.IsFolder ? "fw-semibold" : "")" for="@(dim)-@opt.Id">@opt.Name@(opt.IsActive ? "" : " (deaktivert)")</label>
                         </div>
                     }
                 </div>

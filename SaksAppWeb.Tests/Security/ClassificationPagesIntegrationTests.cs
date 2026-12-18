@@ -103,4 +103,42 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         Assert.True((await cdb.CaseEvents.FindAsync(avvik))!.IsRecurring);
         Assert.Contains(cdb.ClassificationValues, v => v.Name == "Importområde");
     }
+
+    [Fact]
+    public async Task Admin_CanBuildAndMoveTheOmrådeTree_AndTheEventFormShowsItIndented()
+    {
+        var (admin, _) = await _factory.CreateLoggedInClientAsync(Email(), "Passord1!", isApproved: true, isAdmin: true);
+        var unique = Guid.NewGuid().ToString("N")[..6];
+        string folder = $"Mappe{unique}", child = $"Rom{unique}", other = $"Annen{unique}";
+
+        async Task<string> Post(string action, params (string k, string v)[] fields)
+        {
+            var token = PentestWebApplicationFactory.ExtractAntiForgeryToken(await admin.GetStringAsync("/Classification"));
+            var r = await admin.PostAsync($"/Classification/{action}", new FormUrlEncodedContent(
+                fields.Select(f => new KeyValuePair<string, string>(f.k, f.v)).Append(new("__RequestVerificationToken", token))));
+            Assert.True(r.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.OK);
+            return WebUtility.HtmlDecode(await admin.GetStringAsync("/Classification"));
+        }
+        int IdOf(string html, string name) =>
+            int.Parse(System.Text.RegularExpressions.Regex.Match(html, $"name=\"id\" value=\"(\\d+)\" /><input type=\"hidden\" name=\"dimension\" value=\"area\" />\\s*<input name=\"name\" value=\"{name}\"").Groups[1].Value);
+
+        var page = await Post("Add", ("dimension", "area"), ("name", folder));
+        var folderId = IdOf(page, folder);
+        page = await Post("Add", ("dimension", "area"), ("name", child), ("parentId", folderId.ToString()));
+        await Post("Add", ("dimension", "area"), ("name", other));
+        page = await Post("Add", ("dimension", "area"), ("name", "x" + unique)); // refresh
+        var childId = IdOf(page, child);
+        var otherId = IdOf(page, other);
+
+        Assert.True(page.IndexOf(folder) < page.IndexOf(child) && page.IndexOf(child) < page.IndexOf(other)); // tree order
+
+        var edit = WebUtility.HtmlDecode(await admin.GetStringAsync("/CaseEvents/Create?category=avvik"));
+        Assert.Matches($"margin-left:1.25rem\">\\s*<input[^>]*id=\"area-{childId}\"", edit); // the child is indented under the folder
+
+        // Moving the folder into its own child is refused; moving the child elsewhere works
+        page = await Post("Reparent", ("id", folderId.ToString()), ("dimension", "area"), ("parentId", childId.ToString()));
+        Assert.Contains("kan ikke flyttes inn i seg selv", page);
+        page = await Post("Reparent", ("id", childId.ToString()), ("dimension", "area"), ("parentId", otherId.ToString()));
+        Assert.True(page.IndexOf(other) < page.IndexOf(child));
+    }
 }

@@ -18,7 +18,7 @@ public class PlanController : Controller
     }
 
     /// <summary>Table of plan items. With <paramref name="id"/> the detail panel opens beside it.</summary>
-    public async Task<IActionResult> Index(int? id, string? q, CancellationToken ct = default)
+    public async Task<IActionResult> Index(int? id, string? q, int? area = null, CancellationToken ct = default)
     {
         // Filtered in memory: SQLite's LIKE is case-insensitive for ASCII only (not æ, ø, å), and a
         // plan has a few hundred rows at most.
@@ -31,6 +31,16 @@ public class PlanController : Controller
             bool Has(string? v) => v != null && v.Contains(q, StringComparison.OrdinalIgnoreCase);
             items = items.Where(x => Has(x.Code) || Has(x.Title) || Has(x.AreaText) || Has(x.Facility)).ToList();
         }
+
+        var areaValues = await _db.ClassificationValues.AsNoTracking()
+            .Where(v => v.Dimension == ClassificationDimensions.Area).OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
+        if (area is { } a && areaValues.Any(v => v.Id == a))
+        {
+            var related = ClassificationTree.RelatedIds(areaValues, a);
+            items = items.Where(x => x.Areas.Any(ar => related.Contains(ar.ClassificationValueId))).ToList();
+            ViewBag.AreaFilter = a;
+        }
+        ViewBag.AreaOptions = ClassificationTree.Flatten(areaValues).Select(x => new SaksAppWeb.Models.ViewModels.AreaFilterOption(x.Value.Id, x.Value.Name, x.Depth)).ToList();
 
         ViewBag.Query = q;
         ViewBag.SelectedId = id;

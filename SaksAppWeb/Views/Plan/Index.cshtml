@@ -14,6 +14,13 @@
 </ul>
 <form method="get" class="d-flex gap-2 mb-2">
     <input name="q" value="@ViewBag.Query" class="form-control form-control-sm w-auto" placeholder="Søk i ID, tiltak, område, anlegg" />
+    <select name="area" class="form-select form-select-sm w-auto" aria-label="Område" onchange="this.form.submit()">
+        <option value="">Alle områder</option>
+        @foreach (var o in (List<SaksAppWeb.Models.ViewModels.AreaFilterOption>)ViewBag.AreaOptions)
+        {
+            <option value="@o.Id" selected="@((int?)ViewBag.AreaFilter == o.Id)">@(new string('\u00a0', o.Depth * 3))@o.Name</option>
+        }
+    </select>
     <button class="btn btn-sm btn-outline-secondary">Søk</button>
     <span class="text-muted small align-self-center ms-auto">
         @Model.Count rader@(priceYear is null ? "" : $" · kostnader i {priceYear}-kroner (tusen kr)")
@@ -34,7 +41,7 @@
             @foreach (var i in Model)
             {
                 <tr class="@(i.Id == selectedId ? "table-active" : "")" data-plan-id="@i.Id" style="cursor:pointer">
-                    <td class="text-nowrap"><a asp-action="Index" asp-route-id="@i.Id" asp-route-q="@ViewBag.Query" class="plan-link">@i.Code</a></td>
+                    <td class="text-nowrap"><a asp-action="Index" asp-route-id="@i.Id" asp-route-q="@ViewBag.Query" asp-route-area="@ViewBag.AreaFilter" class="plan-link">@i.Code</a></td>
                     <td>@i.AreaText</td>
                     <td>@i.Facility</td>
                     <td>@i.Title</td>
