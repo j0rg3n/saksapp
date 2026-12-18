@@ -26,15 +26,18 @@ public class CaseEventsController : Controller
     private readonly ApplicationDbContext _db;
     private readonly IAuditService _audit;
     private readonly IUserDisplayService _userDisplay;
+    private readonly CaseEventWorkflowService _workflow;
 
     public CaseEventsController(
         ApplicationDbContext db,
         IAuditService audit,
-        IUserDisplayService userDisplay)
+        IUserDisplayService userDisplay,
+        CaseEventWorkflowService workflow)
     {
         _db = db;
         _audit = audit;
         _userDisplay = userDisplay;
+        _workflow = workflow;
     }
 
     [HttpGet]
@@ -52,6 +55,7 @@ public class CaseEventsController : Controller
     {
         var q = _db.CaseEvents.AsNoTracking()
             .Include(x => x.Cases).ThenInclude(x => x.BoardCase)
+            .Include(x => x.Classifications).ThenInclude(x => x.ClassificationValue)
             .Where(x => x.Category != CaseEventCategories.Meeting);
 
         if (!string.IsNullOrWhiteSpace(category))
@@ -69,6 +73,12 @@ public class CaseEventsController : Controller
 
         var displayById = await _userDisplay.GetDisplayNamesAsync(authorIds, ct);
 
+        var eventIds = events.Select(e => e.Id).ToList();
+        var relations = await _db.CaseEventRelations.AsNoTracking()
+            .Where(r => eventIds.Contains(r.AvvikEventId) || eventIds.Contains(r.TiltakEventId))
+            .Select(r => new { r.AvvikEventId, r.TiltakEventId })
+            .ToListAsync(ct);
+
         var rows = events.Select(e => new CaseEventRowVm
         {
             Id = e.Id,
@@ -81,16 +91,33 @@ public class CaseEventsController : Controller
                 .Select(x => new LinkedCaseSummary(x.BoardCase.Id, x.BoardCase.CaseNumber, x.BoardCase.Title, x.BoardCase.Theme))
                 .ToList(),
             AuthorDisplay = e.CreatedByUserId is not null && displayById.TryGetValue(e.CreatedByUserId, out var d) ? d : e.CreatedByUserId,
-            IsEditable = EditableCategories.Contains(e.Category)
+            IsEditable = EditableCategories.Contains(e.Category),
+            Status = e.Status,
+            ClosedAt = e.ClosedAt,
+            ClosedAtIsEstimate = e.ClosedAtIsEstimate,
+            IsRecurring = e.IsRecurring,
+            Classifications = e.Classifications
+                .Select(c => c.ClassificationValue)
+                .OrderBy(v => ClassificationDimensions.All.ToList().IndexOf(v.Dimension)).ThenBy(v => v.SortOrder)
+                .Select(v => new ClassificationTag(v.Dimension, v.Name))
+                .ToList(),
+            LinkedEvents = relations
+                .Where(r => r.AvvikEventId == e.Id || r.TiltakEventId == e.Id)
+                .Select(r => r.AvvikEventId == e.Id
+                    ? new LinkedEventSummary(r.TiltakEventId, CaseEventCategories.Tiltak)
+                    : new LinkedEventSummary(r.AvvikEventId, CaseEventCategories.Avvik))
+                .OrderBy(x => x.Id).ToList()
         }).ToList();
 
         return View(new CaseEventIndexVm { Events = rows, CategoryFilter = category });
     }
 
     [HttpGet]
-    public IActionResult Create(string? category)
+    public async Task<IActionResult> Create(string? category, CancellationToken ct)
     {
-        return View(new CaseEventCreateVm { Category = category ?? CaseEventCategories.Avvik });
+        var vm = new CaseEventCreateVm { Category = category ?? CaseEventCategories.Avvik };
+        await LoadOptionsAsync(vm, ct);
+        return View(vm);
     }
 
     [HttpPost]
@@ -101,7 +128,10 @@ public class CaseEventsController : Controller
             ModelState.AddModelError(nameof(vm.Category), "Ugyldig kategori.");
 
         if (!ModelState.IsValid)
+        {
+            await LoadOptionsAsync(vm, ct);
             return View(vm);
+        }
 
         var entity = new CaseEvent
         {
@@ -110,9 +140,17 @@ public class CaseEventsController : Controller
             CreatedAt = DateTimeOffset.UtcNow,
             CreatedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
         };
+        if (entity.Category == CaseEventCategories.Avvik)
+        {
+            entity.ProposedSolutions = NullIfBlank(vm.ProposedSolutions);
+            entity.IsRecurring = vm.IsRecurring;
+        }
 
         _db.CaseEvents.Add(entity);
-        await _db.SaveChangesAsync(ct);
+        await _db.SaveChangesAsync(ct); // a new avvik starts out open (see ApplicationDbContext)
+
+        var classified = await SaveClassificationAsync(entity, vm, ct);
+        if (!classified.Ok) TempData["Error"] = classified.Error;
 
         var linkedCaseNumbers = ParseCaseNumbers(vm.CaseNumbers);
         if (linkedCaseNumbers.Count > 0)
@@ -143,6 +181,7 @@ public class CaseEventsController : Controller
     {
         var ev = await _db.CaseEvents.AsNoTracking()
             .Include(x => x.Cases).ThenInclude(x => x.BoardCase)
+            .Include(x => x.Classifications).ThenInclude(x => x.ClassificationValue)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (ev is null) return NotFound();
@@ -168,14 +207,25 @@ public class CaseEventsController : Controller
             .OrderByDescending(x => x.AttachmentId)
             .ToListAsync(ct);
 
-        return View(new CaseEventEditVm
+        var vm = new CaseEventEditVm
         {
             Id = ev.Id,
             Category = ev.Category,
             Content = ev.Content,
             CaseNumbers = string.Join(", ", caseNumbers),
-            Attachments = attachments
-        });
+            Attachments = attachments,
+            ProposedSolutions = ev.ProposedSolutions,
+            IsRecurring = ev.IsRecurring,
+            Status = ev.Status ?? CaseEventStatuses.Open,
+            ClosedAt = ev.ClosedAt,
+            ClosedAtIsEstimate = ev.ClosedAtIsEstimate,
+            AreaIds = IdsIn(ev, ClassificationDimensions.Area),
+            FacilityIds = IdsIn(ev, ClassificationDimensions.Facility),
+            CategoryIds = IdsIn(ev, ClassificationDimensions.Category),
+        };
+        await LoadOptionsAsync(vm, ct);
+        await LoadLinksAsync(vm, ev.Category, ct);
+        return View(vm);
     }
 
     [HttpPost]
@@ -185,15 +235,31 @@ public class CaseEventsController : Controller
         if (!EditableCategories.Contains(vm.Category))
             ModelState.AddModelError(nameof(vm.Category), "Ugyldig kategori.");
 
+        var entity = ModelState.IsValid
+            ? await _db.CaseEvents.Include(x => x.Cases).FirstOrDefaultAsync(x => x.Id == vm.Id, ct)
+            : null;
+        if (ModelState.IsValid && entity is null) return NotFound();
+
+        var wasClosed = entity?.Status == CaseEventStatuses.Closed;
+
+        if (entity is not null)
+        {
+            // A pair is always avvik + tiltak, so a linked event cannot change kind.
+            if (entity.Category != vm.Category && await _db.CaseEventRelations.AnyAsync(
+                    r => r.AvvikEventId == entity.Id || r.TiltakEventId == entity.Id, ct))
+                ModelState.AddModelError(nameof(vm.Category), "Fjern koblingene til avvik/tiltak før hendelsen skifter type.");
+
+            if (vm.Category == CaseEventCategories.Avvik && ModelState.IsValid)
+                ApplyAvvikFields(entity, vm);
+        }
+
         if (!ModelState.IsValid)
+        {
+            await ReloadEditAsync(vm, ct);
             return View(vm);
+        }
 
-        var entity = await _db.CaseEvents
-            .Include(x => x.Cases)
-            .FirstOrDefaultAsync(x => x.Id == vm.Id, ct);
-
-        if (entity is null) return NotFound();
-
+        entity = entity!;
         var before = new { entity.Category, entity.Content };
 
         entity.Category = vm.Category;
@@ -234,15 +300,150 @@ public class CaseEventsController : Controller
 
         await _db.SaveChangesAsync(ct);
 
+        var classified = await SaveClassificationAsync(entity, vm, ct);
+        if (!classified.Ok) TempData["Error"] = classified.Error;
+
+        if (!wasClosed && entity.Status == CaseEventStatuses.Closed &&
+            await _workflow.ShouldRemindAboutTiltakAsync(entity.Id, ct))
+            TempData["Info"] = "Avviket er lukket uten koblet tiltak. Husk å registrere tiltaket som løste det.";
+
         await _audit.LogAsync(
             AuditAction.Update,
             nameof(CaseEvent),
             entity.Id.ToString(),
             before,
-            after: new { entity.Category, entity.Content },
+            after: new { entity.Category, entity.Content, entity.Status, entity.ClosedAt, entity.IsRecurring },
             ct: ct);
 
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LinkEvent(int id, int otherId, CancellationToken ct)
+    {
+        var result = await _workflow.LinkAsync(id, otherId, User.FindFirstValue(ClaimTypes.NameIdentifier), ct);
+        if (result == LinkResult.NotFound && !await _db.CaseEvents.AnyAsync(e => e.Id == id, ct)) return NotFound();
+
+        switch (result)
+        {
+            case LinkResult.Linked:
+                await _audit.LogAsync(AuditAction.Update, nameof(CaseEvent), id.ToString(), before: null,
+                    after: new { LinkedTo = otherId }, reason: "Linked avvik and tiltak", ct: ct);
+                break;
+            case LinkResult.AlreadyLinked: TempData["Info"] = "Hendelsene er allerede koblet."; break;
+            case LinkResult.NotAvvikTiltakPair: TempData["Error"] = "Bare et avvik kan kobles til et tiltak."; break;
+            default: TempData["Error"] = "Fant ikke hendelsen som skulle kobles."; break;
+        }
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnlinkEvent(int id, int otherId, CancellationToken ct)
+    {
+        if (!await _db.CaseEvents.AnyAsync(e => e.Id == id, ct)) return NotFound();
+        if (await _workflow.UnlinkAsync(id, otherId, ct))
+            await _audit.LogAsync(AuditAction.Update, nameof(CaseEvent), id.ToString(), before: new { LinkedTo = otherId },
+                after: null, reason: "Unlinked avvik and tiltak", ct: ct);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    private static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static List<int> IdsIn(CaseEvent ev, string dimension) => ev.Classifications
+        .Where(c => c.ClassificationValue.Dimension == dimension)
+        .Select(c => c.ClassificationValueId).ToList();
+
+    /// <summary>Avvik-only fields and status. Closing needs a date; a best-effort date is allowed when flagged.</summary>
+    private void ApplyAvvikFields(CaseEvent entity, CaseEventEditVm vm)
+    {
+        entity.ProposedSolutions = NullIfBlank(vm.ProposedSolutions);
+        entity.IsRecurring = vm.IsRecurring;
+
+        var currentlyClosed = entity.Status == CaseEventStatuses.Closed && entity.Category == CaseEventCategories.Avvik;
+        if (vm.Status == CaseEventStatuses.Closed)
+        {
+            if (currentlyClosed && vm.ClosedAt == entity.ClosedAt)
+            {
+                entity.ClosedAtIsEstimate = vm.ClosedAtIsEstimate; // confirming the date clears the flag
+                return;
+            }
+
+            var asAvvik = new CaseEvent { Category = CaseEventCategories.Avvik };
+            var result = CaseEventWorkflowService.Close(asAvvik, vm.ClosedAt, vm.ClosedAtIsEstimate, User.FindFirstValue(ClaimTypes.NameIdentifier));
+            if (!result.Ok)
+            {
+                ModelState.AddModelError(nameof(vm.ClosedAt), result.Error!);
+                return;
+            }
+            entity.Status = asAvvik.Status;
+            entity.ClosedAt = asAvvik.ClosedAt;
+            entity.ClosedAtIsEstimate = asAvvik.ClosedAtIsEstimate;
+            entity.ClosedByUserId = asAvvik.ClosedByUserId;
+        }
+        else
+        {
+            entity.Status = CaseEventStatuses.Open;
+            entity.ClosedAt = null;
+            entity.ClosedAtIsEstimate = false;
+            entity.ClosedByUserId = null;
+        }
+    }
+
+    private async Task<WorkflowResult> SaveClassificationAsync(CaseEvent entity, CaseEventFormVm vm, CancellationToken ct)
+    {
+        // Classification applies to avvik and tiltak only.
+        var applies = entity.Category is CaseEventCategories.Avvik or CaseEventCategories.Tiltak;
+        foreach (var dimension in ClassificationDimensions.All)
+        {
+            var result = await _workflow.SetClassificationAsync(entity.Id, dimension, applies ? vm.IdsFor(dimension) : [], ct);
+            if (!result.Ok) return result;
+        }
+        return WorkflowResult.Success;
+    }
+
+    /// <summary>Active values, plus inactive ones the event already has so they stay visible and can be kept.</summary>
+    private async Task LoadOptionsAsync(CaseEventFormVm vm, CancellationToken ct)
+    {
+        var selected = vm.AreaIds.Concat(vm.FacilityIds).Concat(vm.CategoryIds).ToHashSet();
+        var values = await _db.ClassificationValues.AsNoTracking()
+            .Where(v => v.IsActive || selected.Contains(v.Id))
+            .OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
+        vm.Options = ClassificationDimensions.All.ToDictionary(
+            d => d,
+            d => values.Where(v => v.Dimension == d).Select(v => new ClassificationOption(v.Id, v.Name, v.IsActive)).ToList());
+    }
+
+    private async Task LoadLinksAsync(CaseEventEditVm vm, string category, CancellationToken ct)
+    {
+        static string Snippet(string content) => content.Length > 80 ? content[..80] + "…" : content;
+
+        var linked = await _workflow.LinkedEventsAsync(vm.Id, ct);
+        vm.Linked = linked.Select(e => new LinkedEventRow(e.Id, e.Category, Snippet(e.Content), e.Status)).ToList();
+
+        var opposite = category == CaseEventCategories.Avvik ? CaseEventCategories.Tiltak
+            : category == CaseEventCategories.Tiltak ? CaseEventCategories.Avvik : null;
+        if (opposite is null) { vm.LinkCandidates = Array.Empty<LinkedEventRow>(); return; }
+
+        var linkedIds = linked.Select(e => e.Id).ToList();
+        var candidates = await _db.CaseEvents.AsNoTracking()
+            .Where(e => e.Category == opposite && !linkedIds.Contains(e.Id))
+            .OrderByDescending(e => e.Id).Take(500).ToListAsync(ct);
+        vm.LinkCandidates = candidates.Select(e => new LinkedEventRow(e.Id, e.Category, Snippet(e.Content), e.Status)).ToList();
+    }
+
+    /// <summary>Re-fills the parts of the edit form that are not posted back.</summary>
+    private async Task ReloadEditAsync(CaseEventEditVm vm, CancellationToken ct)
+    {
+        await LoadOptionsAsync(vm, ct);
+        var stored = await _db.CaseEvents.AsNoTracking().Where(e => e.Id == vm.Id).Select(e => e.Category).FirstOrDefaultAsync(ct);
+        await LoadLinksAsync(vm, stored ?? vm.Category, ct);
+        vm.Attachments = await _db.CaseEventAttachments.AsNoTracking()
+            .Where(x => x.CaseEventId == vm.Id)
+            .Join(_db.Attachments.AsNoTracking(), l => l.AttachmentId, a => a.Id,
+                (l, a) => new CaseEventAttachmentVm { LinkId = l.Id, AttachmentId = a.Id, OriginalFileName = a.OriginalFileName, ContentType = a.ContentType, SizeBytes = a.SizeBytes })
+            .OrderByDescending(x => x.AttachmentId).ToListAsync(ct);
     }
 
     [HttpPost]

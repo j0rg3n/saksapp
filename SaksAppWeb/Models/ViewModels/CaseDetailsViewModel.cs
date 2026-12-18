@@ -37,6 +37,8 @@ public class CaseAttachmentVm
     public int? LinkId { get; set; }
 }
 
+public record LinkedEventSummary(int Id, string Category);
+
 public class CaseTimelineItemVm
 {
     public CaseTimelineItemKind Kind { get; set; }
@@ -52,6 +54,13 @@ public class CaseTimelineItemVm
 
     // BoardEvent-specific
     public string? EventCategory { get; set; }
+    public string? EventStatus { get; set; }
+    public DateOnly? EventClosedAt { get; set; }
+    public bool EventClosedAtIsEstimate { get; set; }
+    public bool EventIsRecurring { get; set; }
+
+    /// <summary>Avvik↔tiltak counterparts of this event.</summary>
+    public IReadOnlyList<LinkedEventSummary> LinkedEvents { get; set; } = Array.Empty<LinkedEventSummary>();
 
     // Multi-case linking (other cases this event is linked to, excluding current case)
     public IReadOnlyList<LinkedCaseSummary> LinkedCases { get; set; } = Array.Empty<LinkedCaseSummary>();

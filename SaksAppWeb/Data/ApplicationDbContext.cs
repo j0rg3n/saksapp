@@ -53,6 +53,43 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
     public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        NormalizeAvvikStatus();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        NormalizeAvvikStatus();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Only avvik have a status: an avvik without one is open, and an event that is not (or is no longer) an
+    /// avvik carries no status or closing data. Applied on every save so all code paths that create or
+    /// recategorise events (event log, case page) keep the same rule.
+    /// </summary>
+    private void NormalizeAvvikStatus()
+    {
+        foreach (var entry in ChangeTracker.Entries<CaseEvent>()
+                     .Where(e => e.State is EntityState.Added or EntityState.Modified))
+        {
+            var e = entry.Entity;
+            if (e.Category == CaseEventCategories.Avvik)
+            {
+                e.Status ??= CaseEventStatuses.Open;
+            }
+            else
+            {
+                e.Status = null;
+                e.ClosedAt = null;
+                e.ClosedAtIsEstimate = false;
+                e.ClosedByUserId = null;
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

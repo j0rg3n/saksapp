@@ -279,6 +279,10 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   by linking both events to the same case(s), not by a direct event–event relation
 - Closing an `avvik` that has no linked `tiltak` shows a non-blocking reminder to register the
   measure that solved it
+- An event that is part of a pair cannot change kind (avvik ↔ tiltak ↔ general) until its links are
+  removed, so a pair is always one avvik and one tiltak
+- Every save keeps status consistent, whichever screen it comes from: an `avvik` without a status is
+  `Open`; an event that is not an `avvik` carries no status or closing data
 
 **Avvik status**
 - An `avvik` has a status: `Open` (more work remains) or `Closed` (completely solved), recorded as

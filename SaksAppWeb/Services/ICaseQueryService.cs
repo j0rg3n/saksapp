@@ -144,6 +144,20 @@ public class CaseQueryService : ICaseQueryService
 
         var userDisplayById = await _userDisplay.GetDisplayNamesAsync(userIds, ct);
 
+        var relationRows = caseEventIds.Count == 0
+            ? new List<(int AvvikId, int TiltakId)>()
+            : (await _db.CaseEventRelations.AsNoTracking()
+                .Where(r => caseEventIds.Contains(r.AvvikEventId) || caseEventIds.Contains(r.TiltakEventId))
+                .Select(r => new { r.AvvikEventId, r.TiltakEventId })
+                .ToListAsync(ct)).Select(r => (AvvikId: r.AvvikEventId, TiltakId: r.TiltakEventId)).ToList();
+
+        IReadOnlyList<LinkedEventSummary> CounterpartsOf(int eventId) => relationRows
+            .Where(r => r.AvvikId == eventId || r.TiltakId == eventId)
+            .Select(r => r.AvvikId == eventId
+                ? new LinkedEventSummary(r.TiltakId, CaseEventCategories.Tiltak)
+                : new LinkedEventSummary(r.AvvikId, CaseEventCategories.Avvik))
+            .OrderBy(x => x.Id).ToList();
+
         var timeline = new List<CaseTimelineItemVm>();
 
         foreach (var cec in caseEventCases)
@@ -175,6 +189,11 @@ public class CaseQueryService : ICaseQueryService
                     CommentText = ce.Content,
                     CommentAuthorUserId = ce.CreatedByUserId,
                     EventCategory = CaseEventCategories.ForDisplay(ce.Category),
+                    EventStatus = ce.Status,
+                    EventClosedAt = ce.ClosedAt,
+                    EventClosedAtIsEstimate = ce.ClosedAtIsEstimate,
+                    EventIsRecurring = ce.IsRecurring,
+                    LinkedEvents = CounterpartsOf(ce.Id),
                     LinkedCases = linkedCases,
                     Attachments = attachments
                 });

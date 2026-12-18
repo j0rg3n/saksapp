@@ -13,6 +13,15 @@
     </div>
 </div>
 
+@if (TempData["Error"] is string tempError)
+{
+    <div class="alert alert-danger py-2">@tempError</div>
+}
+@if (TempData["Info"] is string tempInfo)
+{
+    <div class="alert alert-info py-2">@tempInfo</div>
+}
+
 <div class="mb-3 d-flex gap-2 flex-wrap">
     <a class="btn btn-sm @(Model.CategoryFilter == null ? "btn-secondary" : "btn-outline-secondary")"
        asp-action="Index">Alle</a>
@@ -59,6 +68,12 @@ else
                                 };
                             }
                             <span class="badge @badgeClass">@CaseEventsController.CategoryLabel(ev.Category)</span>
+                            @if (ev.Status == "open") { <span class="badge bg-light text-dark border">Åpen</span> }
+                            @if (ev.Status == "closed")
+                            {
+                                <span class="badge bg-success" title="Lukket @ev.ClosedAt?.ToString("dd.MM.yyyy")@(ev.ClosedAtIsEstimate ? " (anslag)" : "")">Lukket @ev.ClosedAt?.ToString("dd.MM.yyyy")@(ev.ClosedAtIsEstimate ? " ~" : "")</span>
+                            }
+                            @if (ev.IsRecurring && ev.Category == "avvik") { <span class="badge bg-secondary">Gjentagende</span> }
                         </td>
                         <td>
                             @if (ev.Content.Length > 120)
@@ -68,6 +83,25 @@ else
                             else
                             {
                                 @ev.Content
+                            }
+                            @if (ev.Classifications.Any())
+                            {
+                                <div class="mt-1">
+                                    @foreach (var t in ev.Classifications)
+                                    {
+                                        <span class="badge bg-light text-dark border me-1" title="@SaksAppWeb.Models.ClassificationDimensions.Label(t.Dimension)">@t.Name</span>
+                                    }
+                                </div>
+                            }
+                            @if (ev.LinkedEvents.Any())
+                            {
+                                <div class="small mt-1">
+                                    @(ev.Category == "avvik" ? "Tiltak:" : "Avvik:")
+                                    @foreach (var l in ev.LinkedEvents)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@l.Id" class="me-1">#@l.Id</a>
+                                    }
+                                </div>
                             }
                         </td>
                         <td>

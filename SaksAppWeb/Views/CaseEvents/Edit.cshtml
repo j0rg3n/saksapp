@@ -6,6 +6,15 @@
 
 <h1>Rediger hendelse</h1>
 
+@if (TempData["Error"] is string tempError)
+{
+    <div class="alert alert-danger py-2">@tempError</div>
+}
+@if (TempData["Info"] is string tempInfo)
+{
+    <div class="alert alert-info py-2">@tempInfo</div>
+}
+
 <div class="row">
     <div class="col-md-8">
         <form asp-action="Edit" method="post">
@@ -25,6 +34,34 @@
                 <textarea asp-for="Content" class="form-control" rows="6"></textarea>
                 <span asp-validation-for="Content" class="text-danger"></span>
             </div>
+            <partial name="_EventFields" model="Model" />
+            <div data-avvik-only class="border rounded p-3 mb-3">
+                <h2 class="h6">Status</h2>
+                <div class="mb-2">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" asp-for="Status" id="status-open" value="open" />
+                        <label class="form-check-label" for="status-open">Åpen (mer arbeid gjenstår)</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" asp-for="Status" id="status-closed" value="closed" />
+                        <label class="form-check-label" for="status-closed">Lukket (fullstendig løst)</label>
+                    </div>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label asp-for="ClosedAt" class="form-label">Lukkedato</label>
+                        <input asp-for="ClosedAt" type="date" class="form-control" />
+                        <span asp-validation-for="ClosedAt" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="form-check">
+                            <input asp-for="ClosedAtIsEstimate" class="form-check-input" />
+                            <label asp-for="ClosedAtIsEstimate" class="form-check-label">Datoen er et anslag (ikke bekreftet)</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-text">Lukkedato må oppgis for å lukke et avvik, også som beste anslag. Fjern haken når datoen er bekreftet.</div>
+            </div>
             <div class="mb-3">
                 <label asp-for="CaseNumbers" class="form-label">Koble til saker (saksnummer, kommaseparert)</label>
                 <input asp-for="CaseNumbers" class="form-control" placeholder="f.eks. 12, 15, 23" />
@@ -35,6 +72,54 @@
                 <a class="btn btn-outline-secondary" asp-action="Index">Avbryt</a>
             </div>
         </form>
+
+        @if (Model.Category == "avvik" || Model.Category == "tiltak")
+        {
+            var otherLabel = Model.Category == "avvik" ? "tiltak" : "avvik";
+            <hr class="my-4" />
+            <h5>Koblede @(otherLabel)</h5>
+            @if (!Model.Linked.Any())
+            {
+                <p class="text-muted">Ingen koblinger.</p>
+            }
+            else
+            {
+                <ul class="list-unstyled mb-3">
+                    @foreach (var l in Model.Linked)
+                    {
+                        <li class="d-flex align-items-center gap-2 mb-1">
+                            <a asp-action="Edit" asp-route-id="@l.Id">#@l.Id</a>
+                            <span class="small">@l.Snippet</span>
+                            @if (l.Status == "closed") { <span class="badge bg-success">Lukket</span> }
+                            else if (l.Status == "open") { <span class="badge bg-warning text-dark">Åpen</span> }
+                            <form asp-action="UnlinkEvent" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="otherId" value="@l.Id" />
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Fjern kobling</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Model.LinkCandidates.Any())
+            {
+                <form asp-action="LinkEvent" method="post" class="row g-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="col-md-9">
+                        <label class="form-label" for="otherId">Koble til @otherLabel</label>
+                        <select class="form-select" name="otherId" id="otherId">
+                            @foreach (var c in Model.LinkCandidates)
+                            {
+                                <option value="@c.Id">#@c.Id – @c.Snippet</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3"><button class="btn btn-outline-primary" type="submit">Koble</button></div>
+                </form>
+            }
+        }
 
         <hr class="my-4" />
 

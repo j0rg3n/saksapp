@@ -34,7 +34,7 @@ public class CaseEventsControllerTests : IDisposable
         _displayMock.Setup(x => x.GetDisplayNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, string>());
 
-        _controller = new CaseEventsController(_db, _auditMock.Object, _displayMock.Object);
+        _controller = new CaseEventsController(_db, _auditMock.Object, _displayMock.Object, new CaseEventWorkflowService(_db));
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "user-123") };
         _controller.ControllerContext = new ControllerContext
         {
@@ -84,9 +84,9 @@ public class CaseEventsControllerTests : IDisposable
     }
 
     [Fact]
-    public void Create_Get_ReturnsView()
+    public async Task Create_Get_ReturnsView()
     {
-        var result = _controller.Create(null) as ViewResult;
+        var result = await _controller.Create((string?)null, CancellationToken.None) as ViewResult;
 
         var vm = Assert.IsType<CaseEventCreateVm>(result!.Model);
         Assert.Equal("avvik", vm.Category);

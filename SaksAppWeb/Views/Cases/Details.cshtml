@@ -87,7 +87,15 @@ else
                             ? evName
                             : item.CommentAuthorUserId ?? "-";
                         <span class="badge @badgeClass ms-2">@CaseEventsController.CategoryLabel(item.EventCategory ?? "")</span>
+                        @if (item.EventStatus == "open") { <span class="badge bg-light text-dark border ms-1">Åpen</span> }
+                        @if (item.EventStatus == "closed") { <span class="badge bg-success ms-1">Lukket @item.EventClosedAt?.ToString("dd.MM.yyyy")@(item.EventClosedAtIsEstimate ? " ~" : "")</span> }
+                        @if (item.EventIsRecurring && item.EventCategory == "avvik") { <span class="badge bg-secondary ms-1">Gjentagende</span> }
                         <span class="text-muted ms-2">av @author</span>
+                        @foreach (var le in item.LinkedEvents)
+                        {
+                            <a class="badge bg-light text-dark border ms-1 text-decoration-none" asp-controller="CaseEvents" asp-action="Edit" asp-route-id="@le.Id"
+                               title="@(le.Category == "tiltak" ? "Koblet tiltak" : "Koblet avvik")">@(le.Category == "tiltak" ? "Tiltak" : "Avvik") #@le.Id</a>
+                        }
                     }
                     @foreach (var lc in item.LinkedCases)
                     {

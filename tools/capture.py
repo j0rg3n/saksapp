@@ -52,6 +52,14 @@ with sync_playwright() as p:
     page.goto(f"{base}/Classification")
     page.screenshot(path=f"{out}/classification-lists.png", full_page=True)
 
+    page.goto(f"{base}/CaseEvents")
+    page.screenshot(path=f"{out}/events-log.png", full_page=True)
+
+    # Edit page of the closed avvik (second avvik row): status, closing date, classification and the pair link
+    page.locator("a:has-text('Rediger')").nth(1).click()
+    page.wait_for_selector("text=Status")
+    page.screenshot(path=f"{out}/event-edit-avvik.png", full_page=True)
+
     browser.close()
 
 print("captured to", out)

@@ -1,0 +1,56 @@
+@using SaksAppWeb.Models
+@model SaksAppWeb.Models.ViewModels.CaseEventFormVm
+
+@* Classification (avvik and tiltak) and the avvik-only fields. Shown or hidden by the Kategori select; the server enforces it anyway. *@
+<div data-classified-only>
+    <div class="row mb-3">
+        @foreach (var dim in ClassificationDimensions.All)
+        {
+            var options = Model.Options.TryGetValue(dim, out var o) ? o : new();
+            var selected = Model.IdsFor(dim);
+            <div class="col-md-4">
+                <label class="form-label">@ClassificationDimensions.Label(dim)</label>
+                @if (options.Count == 0)
+                {
+                    <div class="form-text">Ingen verdier ennå. En administrator legger dem til under «Lister».</div>
+                }
+                <div style="max-height:14rem;overflow:auto">
+                    @foreach (var opt in options)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="@(dim)-@opt.Id" name="@Model.FieldFor(dim)" value="@opt.Id" @(selected.Contains(opt.Id) ? "checked" : null) />
+                            <label class="form-check-label @(opt.IsActive ? "" : "text-muted")" for="@(dim)-@opt.Id">@opt.Name@(opt.IsActive ? "" : " (deaktivert)")</label>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div data-avvik-only>
+    <div class="mb-3">
+        <label asp-for="ProposedSolutions" class="form-label">Løsninger som bør vurderes</label>
+        <textarea asp-for="ProposedSolutions" class="form-control" rows="3"></textarea>
+        <div class="form-text">Ideer, ikke forpliktelser. Konkrete planer hører hjemme i Vedlikeholdsplanen.</div>
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="IsRecurring" class="form-check-input" />
+        <label asp-for="IsRecurring" class="form-check-label">Gjentagende</label>
+        <div class="form-text">Mer arbeid gjenstår og problemet ventes å komme tilbake, typisk utstyr som trenger periodisk vedlikehold eller utskifting.</div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var select = document.getElementById('Category');
+        if (!select) return;
+        function apply() {
+            var v = select.value;
+            document.querySelectorAll('[data-avvik-only]').forEach(function (e) { e.classList.toggle('d-none', v !== 'avvik'); });
+            document.querySelectorAll('[data-classified-only]').forEach(function (e) { e.classList.toggle('d-none', v !== 'avvik' && v !== 'tiltak'); });
+        }
+        select.addEventListener('change', apply);
+        apply();
+    })();
+</script>

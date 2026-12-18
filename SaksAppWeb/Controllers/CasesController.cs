@@ -495,6 +495,15 @@ return RedirectToAction(nameof(Details), new { id = entity.Id });
         var caseId = caseEvent.Cases.FirstOrDefault()?.BoardCaseId ?? vm.CaseId;
 
         var resolvedCategory = CaseEventCategories.IsWritable(vm.Category) ? vm.Category : CaseEventCategories.General;
+
+        // A pair is always avvik + tiltak, so a linked event cannot change kind.
+        if (resolvedCategory != caseEvent.Category && await _db.CaseEventRelations.AnyAsync(
+                r => r.AvvikEventId == caseEvent.Id || r.TiltakEventId == caseEvent.Id, ct))
+        {
+            ModelState.AddModelError(nameof(vm.Category), "Fjern koblingene til avvik/tiltak før hendelsen skifter type.");
+            return View(vm);
+        }
+
         var before = new { caseEvent.Id, BoardCaseId = caseId, caseEvent.Category, caseEvent.Content };
 
         caseEvent.Content = vm.Text;

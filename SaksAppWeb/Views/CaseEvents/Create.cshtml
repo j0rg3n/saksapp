@@ -24,6 +24,7 @@
                 <textarea asp-for="Content" class="form-control" rows="6"></textarea>
                 <span asp-validation-for="Content" class="text-danger"></span>
             </div>
+            <partial name="_EventFields" model="Model" />
             <div class="mb-3">
                 <label asp-for="CaseNumbers" class="form-label">Koble til saker (saksnummer, kommaseparert)</label>
                 <input asp-for="CaseNumbers" class="form-control" placeholder="f.eks. 12, 15, 23" />
