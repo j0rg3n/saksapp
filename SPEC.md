@@ -336,7 +336,8 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - Rows: the event must exist and be avvik or tiltak. Type mismatches between sheet and app are warned
   about and the app's type wins. Duplicate Ids in the sheet block. Tiltak have no status and no proposed
   solutions: those cells are ignored with a warning
-- Status cell: `Ja` → closed (date required, imported as estimate), `Nei` → open, `Gjentagende` → open
+- Status cell: `Ja` → closed (date required; the optional column «Løst er ca. dato» = `Ja` marks it as an estimate,
+  and without that column every closing date is treated as an estimate; a date before the event was registered is warned about), `Nei` → open, `Gjentagende` → open
   and recurring, `I/R` (not relevant) → status unchanged. A closing date that is only a year or a month is
   read as the first day and the report says so
 - Classification: a dimension is replaced only when the sheet names at least one known value for it, so

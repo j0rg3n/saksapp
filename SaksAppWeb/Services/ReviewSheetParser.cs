@@ -25,6 +25,11 @@ public sealed class ReviewRow
 
     /// <summary>Set when the closing date was only a year or a month and has been read as the first day.</summary>
     public string? ClosedAtNote { get; init; }
+
+    /// <summary>
+    /// The "Løst er ca. dato" flag. Null when the file has no such column (then every closing date is treated as an estimate).
+    /// </summary>
+    public bool? ClosedAtIsApproximate { get; init; }
 }
 
 public sealed class ReviewSheet
@@ -62,6 +67,7 @@ public static class ReviewSheetParser
         // The reviewers' header has a typo ("Fullstending"); match both spellings.
         var status = Find(h => Regex.IsMatch(h, @"^Fullstend(ig|ing) løst pr", RegexOptions.IgnoreCase));
         var closedAt = Find(h => h.StartsWith("Fullstendig løst dato", StringComparison.OrdinalIgnoreCase));
+        var approx = Find(h => h.StartsWith("Løst er ca", StringComparison.OrdinalIgnoreCase)); // optional column
 
         void Require(int? column, string name)
         {
@@ -105,10 +111,14 @@ public static class ReviewSheetParser
                 ClosedAtRaw = dateRaw,
                 ClosedAtProblem = dateProblem,
                 ClosedAtNote = dateNote,
+                ClosedAtIsApproximate = approx is null ? null : IsYes(Text(approx)),
             });
         }
         return result;
     }
+
+    private static bool IsYes(string? text) =>
+        text is not null && text.Trim().ToLowerInvariant() is "ja" or "j" or "yes" or "true" or "x" or "1" or "ca" or "ca.";
 
     private static string Normalize(string s) => Regex.Replace(s.Trim(), @"\s+", " ");
 

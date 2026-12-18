@@ -249,6 +249,48 @@ public class ReviewImportServiceTests : IDisposable
         Assert.True(plan.HasBlocking);
     }
 
+    private static ReviewSheet SheetWithApproxColumn(params (int id, string? date, string? approx)[] rows)
+    {
+        var header = Header().Append(new Str("Løst er ca. dato")).ToList();
+        var body = rows.Select(r => (IReadOnlyList<Cell?>)ReviewRow(r.id, "avvik", status: "Ja", closed: r.date is null ? null : new Str(r.date))
+            .Append(r.approx is null ? null : new Str(r.approx)).ToList());
+        using var ms = new MemoryStream(Build("1 Avviksregister", new[] { (IReadOnlyList<Cell?>)header }.Concat(body).ToList()));
+        return ReviewSheetParser.Parse(XlsxReader.ReadSheet(ms, ReviewSheetParser.DefaultSheetName));
+    }
+
+    [Fact]
+    public async Task Apply_UsesTheApproximateDateFlag_WhenTheColumnExists()
+    {
+        var approx = AddEvent("avvik"); var exact = AddEvent("avvik"); var unflagged = AddEvent("avvik");
+
+        var r = await _svc.ApplyAsync(SheetWithApproxColumn((approx, "2026-10-01", "ja"), (exact, "2026-10-05", null), (unflagged, "2026-10-07", "nei")), [], "u");
+
+        Assert.True(r.Ok, r.Error);
+        _db.ChangeTracker.Clear();
+        Assert.True((await _db.CaseEvents.FindAsync(approx))!.ClosedAtIsEstimate);
+        Assert.False((await _db.CaseEvents.FindAsync(exact))!.ClosedAtIsEstimate);
+        Assert.False((await _db.CaseEvents.FindAsync(unflagged))!.ClosedAtIsEstimate);
+    }
+
+    [Fact]
+    public async Task Apply_WithoutTheApproximateColumn_TreatsEveryClosingDateAsAnEstimate()
+    {
+        var a = AddEvent("avvik");
+        var r = await _svc.ApplyAsync(Sheet(ReviewRow(a, "avvik", status: "Ja", closed: new Str("2026-10-01"))), [], "u");
+        Assert.True(r.Ok, r.Error);
+        _db.ChangeTracker.Clear();
+        Assert.True((await _db.CaseEvents.FindAsync(a))!.ClosedAtIsEstimate);
+    }
+
+    [Fact]
+    public async Task Plan_WarnsWhenTheClosingDateIsBeforeTheEventWasRegistered()
+    {
+        var a = AddEvent("avvik");
+        var plan = await _svc.PlanAsync(Sheet(ReviewRow(a, "avvik", status: "Ja", closed: new Str("2001-01-01"))));
+        Assert.False(plan.HasBlocking);
+        Assert.Contains(plan.Issues, i => i.Severity == ImportSeverity.Warning && i.Message.Contains("før hendelsen ble registrert"));
+    }
+
     // --- Apply ------------------------------------------------------------------------------------------------
 
     [Fact]

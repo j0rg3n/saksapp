@@ -19,6 +19,7 @@ public sealed class RowPlan
     public int EventId { get; init; }
     public StatusAction Status { get; init; }
     public DateOnly? ClosedAt { get; init; }
+    public bool ClosedAtIsEstimate { get; init; } = true;
     public string? ProposedSolutions { get; init; }
 
     /// <summary>Known values per dimension; a dimension is only replaced when the sheet names at least one known value.</summary>
@@ -67,7 +68,7 @@ public class ReviewImportService
         _lists = lists;
     }
 
-    private sealed record EventInfo(int Id, string Category, string? Status, DateOnly? ClosedAt);
+    private sealed record EventInfo(int Id, string Category, string? Status, DateOnly? ClosedAt, DateTimeOffset CreatedAt);
 
     public async Task<ReviewImportPlan> PlanAsync(ReviewSheet sheet, CancellationToken ct = default)
     {
@@ -80,7 +81,7 @@ public class ReviewImportService
         var wantedIds = sheet.Rows.Where(r => r.EventId is not null).Select(r => r.EventId!.Value)
             .Concat(sheet.Rows.SelectMany(r => r.PairedIds)).Distinct().ToList();
         var events = (await _db.CaseEvents.AsNoTracking().Where(e => wantedIds.Contains(e.Id))
-                .Select(e => new EventInfo(e.Id, e.Category, e.Status, e.ClosedAt)).ToListAsync(ct))
+                .Select(e => new EventInfo(e.Id, e.Category, e.Status, e.ClosedAt, e.CreatedAt)).ToListAsync(ct))
             .ToDictionary(e => e.Id);
 
         var values = await _db.ClassificationValues.AsNoTracking().ToListAsync(ct);
@@ -137,6 +138,8 @@ public class ReviewImportService
                         {
                             action = StatusAction.Close;
                             closeDate = row.ClosedAt;
+                            if (row.ClosedAt < DateOnly.FromDateTime(ev.CreatedAt.LocalDateTime))
+                                Issue(ImportSeverity.Warning, $"Lukkedatoen {row.ClosedAt:yyyy-MM-dd} er før hendelsen ble registrert ({ev.CreatedAt:yyyy-MM-dd}).");
                             if (row.ClosedAtNote is not null) Issue(ImportSeverity.Info, row.ClosedAtNote);
                         }
                         break;
@@ -183,6 +186,7 @@ public class ReviewImportService
             {
                 SheetRow = row.SheetRow, EventId = ev.Id, Status = action, ClosedAt = closeDate,
                 ProposedSolutions = proposed, Classification = classification,
+                ClosedAtIsEstimate = row.ClosedAtIsApproximate ?? true,
             });
 
             // --- Pairs --------------------------------------------------------------------------------------
@@ -263,7 +267,7 @@ public class ReviewImportService
             {
                 case StatusAction.Close:
                     if (!(e.Status == CaseEventStatuses.Closed && e.ClosedAt == row.ClosedAt))
-                        CaseEventWorkflowService.Close(e, row.ClosedAt, isEstimate: true, userId); // reviewer dates are best effort
+                        CaseEventWorkflowService.Close(e, row.ClosedAt, row.ClosedAtIsEstimate, userId);
                     closed++;
                     break;
                 case StatusAction.Open or StatusAction.OpenRecurring:
