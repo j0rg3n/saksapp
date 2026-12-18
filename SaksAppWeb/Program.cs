@@ -90,6 +90,8 @@ builder.Services.AddScoped<IMinutesPdfDataService, MinutesPdfDataService>();
 builder.Services.AddScoped<IMinutesSaveService, MinutesSaveService>();
 builder.Services.AddScoped<CaseEventWorkflowService>();
 builder.Services.AddScoped<ClassificationListService>();
+builder.Services.AddScoped<ReviewImportService>();
+builder.Services.AddMemoryCache();
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages(); // Required by Identity UI (AddIdentity doesn't add this, AddDefaultIdentity does)

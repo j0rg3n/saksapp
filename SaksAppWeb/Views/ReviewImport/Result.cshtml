@@ -1,0 +1,29 @@
+@model SaksAppWeb.Services.ReviewImportResult
+@{
+    ViewData["Title"] = "Importresultat";
+}
+<h1 class="h3 mb-3">Importresultat</h1>
+
+@if (!Model.Ok)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+    <a class="btn btn-outline-secondary" asp-action="Index">Tilbake</a>
+}
+else
+{
+    <div class="alert alert-success">Importen er gjennomført.</div>
+    <table class="table table-sm w-auto">
+        <tr><td>Hendelser behandlet</td><td class="text-end">@Model.Rows</td></tr>
+        <tr><td>Lukket</td><td class="text-end">@Model.Closed</td></tr>
+        <tr><td>Satt åpne</td><td class="text-end">@Model.Opened</td></tr>
+        <tr><td>Klassifisert</td><td class="text-end">@Model.Classified</td></tr>
+        <tr><td>Koblinger lagt til</td><td class="text-end">@Model.PairsAdded</td></tr>
+        <tr><td>Verdier opprettet i listene</td><td class="text-end">@Model.ValuesCreated</td></tr>
+    </table>
+    @if (Model.Warnings.Count > 0)
+    {
+        <h2 class="h5">Advarsler</h2>
+        <ul>@foreach (var w in Model.Warnings) { <li>@w</li> }</ul>
+    }
+    <a class="btn btn-primary" asp-controller="CaseEvents" asp-action="Index" asp-route-category="avvik">Se avvik</a>
+}

@@ -328,6 +328,22 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   must be supplied in the file, and it is imported with `ClosedAtIsEstimate` set
 - Preview/dry-run first, with a report of rows changed, skipped and unrecognised
 - The working file is never stored in the repository
+- Where: admin-only page `/ReviewImport`, linked from the Lister page. Upload an `.xlsx` (max 10 MB,
+  sheet name defaults to `1 Avviksregister`), read the dry-run report, then apply. The upload is held in
+  memory for 30 minutes between the two steps and never written to disk
+- Columns are found by header text, not position (the status header's spelling mistake in the reviewers'
+  file is tolerated). A missing column stops the import
+- Rows: the event must exist and be avvik or tiltak. Type mismatches between sheet and app are warned
+  about and the app's type wins. Duplicate Ids in the sheet block. Tiltak have no status and no proposed
+  solutions: those cells are ignored with a warning
+- Status cell: `Ja` → closed (date required, imported as estimate), `Nei` → open, `Gjentagende` → open
+  and recurring, `I/R` (not relevant) → status unchanged. A closing date that is only a year or a month is
+  read as the first day and the report says so
+- Classification: a dimension is replaced only when the sheet names at least one known value for it, so
+  an empty cell never clears existing classification. Names are matched ignoring case. Unknown names are
+  listed; an admin can tick the ones to create in the list, the rest are left unset
+- Apply re-plans against the current data and runs in one transaction; nothing is applied while anything
+  blocks. Running it again is harmless (no duplicate pairs or classifications)
 
 **Risk register (future)**
 - Risks are anticipated avvik, assessed by probability × consequence → severity. Each risk has

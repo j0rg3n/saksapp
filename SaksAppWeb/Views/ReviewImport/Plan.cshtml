@@ -1,0 +1,81 @@
+@model SaksAppWeb.Services.ReviewImportPlan
+@using SaksAppWeb.Models
+@using SaksAppWeb.Services
+@{
+    ViewData["Title"] = "Forhåndsvisning av import";
+    string Sev(ImportSeverity s) => s switch { ImportSeverity.Blocking => "table-danger", ImportSeverity.Warning => "table-warning", _ => "" };
+    string SevText(ImportSeverity s) => s switch { ImportSeverity.Blocking => "Stopper", ImportSeverity.Warning => "Advarsel", _ => "Info" };
+}
+<h1 class="h3 mb-3">Forhåndsvisning: @ViewBag.FileName</h1>
+<div class="alert alert-secondary">Dette er en forhåndsvisning. Ingenting er lagret ennå.</div>
+
+<table class="table table-sm w-auto">
+    <tr><td>Rader i arket</td><td class="text-end">@Model.SheetRows</td></tr>
+    <tr><td>Passer med hendelser i appen</td><td class="text-end">@Model.MatchedRows</td></tr>
+    <tr><td>Settes til lukket (med lukkedato, merkes som anslag)</td><td class="text-end">@Model.ToClose</td></tr>
+    <tr><td>Settes til åpen (derav gjentagende: @Model.Recurring)</td><td class="text-end">@Model.ToOpen</td></tr>
+    <tr><td>Får klassifisering</td><td class="text-end">@Model.Classified</td></tr>
+    <tr><td>Får løsningsforslag</td><td class="text-end">@Model.WithProposals</td></tr>
+    <tr><td>Nye koblinger (derav fullført fra én ende: @Model.CompletedFromOneEnd)</td><td class="text-end">@Model.NewPairs.Count</td></tr>
+    <tr><td>Koblinger som finnes fra før</td><td class="text-end">@Model.AlreadyLinked</td></tr>
+</table>
+
+@if (Model.Issues.Count > 0)
+{
+    <h2 class="h5 mt-4">Merknader (@Model.Issues.Count)</h2>
+    <table class="table table-sm">
+        <thead><tr><th>Type</th><th>Rad</th><th>Hendelse</th><th>Melding</th></tr></thead>
+        <tbody>
+        @foreach (var i in Model.Issues.OrderBy(x => x.Severity).ThenBy(x => x.SheetRow))
+        {
+            <tr class="@Sev(i.Severity)"><td>@SevText(i.Severity)</td><td>@i.SheetRow</td><td>@i.EventId</td><td>@i.Message</td></tr>
+        }
+        </tbody>
+    </table>
+}
+
+@if (Model.HasBlocking)
+{
+    <div class="alert alert-danger">
+        Importen kan ikke gjennomføres før feilene som «Stopper» er rettet i regnearket. Last opp filen på nytt når det er gjort.
+    </div>
+    @if (Model.UnknownValues.Count > 0)
+    {
+        <h2 class="h5 mt-4">Verdier som ikke finnes i listene</h2>
+        <ul>
+        @foreach (var u in Model.UnknownValues)
+        {
+            <li>@ClassificationDimensions.Label(u.Dimension): «@u.Name» (@u.Rows rader)</li>
+        }
+        </ul>
+    }
+    <a class="btn btn-outline-secondary" asp-action="Index">Tilbake</a>
+}
+else
+{
+    <form method="post" asp-action="Apply">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="token" value="@ViewBag.Token" />
+
+        @if (Model.UnknownValues.Count > 0)
+        {
+            <h2 class="h5 mt-4">Verdier som ikke finnes i listene</h2>
+            <p class="small text-muted">Merk av de som skal opprettes i listen (feilstavinger bør heller rettes i regnearket). Umerkede verdier settes ikke på hendelsene.</p>
+            <ul class="list-unstyled">
+            @foreach (var u in Model.UnknownValues)
+            {
+                <li>
+                    <label>
+                        <input type="checkbox" name="create" value="@u.Dimension|@u.Name" />
+                        @ClassificationDimensions.Label(u.Dimension): «@u.Name» (@u.Rows rader)
+                    </label>
+                </li>
+            }
+            </ul>
+        }
+
+        <button class="btn btn-primary" type="submit"
+                onclick="return confirm('Gjennomføre importen? Endringene gjøres i én operasjon.')">Gjennomfør import</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Avbryt</a>
+    </form>
+}
