@@ -314,9 +314,21 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   spelling never changes the data on events; values in use are deactivated, not deleted
 - Admins can add, rename, reorder and deactivate values; non-admins can only pick from active values
 - Exports (CSV, Excel) show value names; the CSV also carries the value IDs
-- The Område list has both **Fellesareal** (a specific common area) and **Fellesareal (alt!)**, which
-  means *all* common areas together (basement, attic, stairwells and so on). The suffix is kept on
-  purpose: it prevents mixing up "a common area" with "every common area" when classifying
+- **Område is a tree** (folders): a value can sit inside another value, to any depth, for example
+  Fellesarealer › Kjeller › Boder. Anlegg and Kategori stay flat lists
+  - Picking a folder means "all of it": the event or plan item is tagged with the folder itself, so
+    rooms added to the folder later are covered without re-tagging. Individual areas can be picked as
+    before, and several values can be combined
+  - A tag matches a filter along the tree: a filter on a folder also finds items tagged with anything
+    inside it, and a filter on an area also finds items tagged with a folder that contains it
+  - Admins can add a value at the top or inside a folder, rename it, move it (with everything inside)
+    to another folder, reorder and deactivate it. A value cannot be moved into itself or into its own
+    contents. Names stay unique within the whole Område list (ignoring case), so a name identifies one
+    place and imports can match on it
+  - Replaces the earlier flat macro value **Fellesareal (alt!)** ("all common areas"): data tagged
+    with it is moved to the Fellesarealer folder when the folders are introduced
+  - Deeper levels (individual rooms, stairwells A and B and so on) are added by admins when needed;
+    the structure is data, not fixed in the application
 
 **Import of review spreadsheet (one-time)**
 - Imports the classification, proposed solutions, status and avvik–tiltak pairing added in a
@@ -374,8 +386,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 
 *Fields of a plan item*
 - `ID`: stable display ID, imported as is (`V-001`…), new items get the next number
-- `Område`, `Anlegg`: **single** value each, from the same admin-managed lists as avvik/tiltak.
-  Several values would mean the item has to be broken down into separate items (working hypothesis)
+- `Område`: **one or more** values from the Område tree (folders allowed), as for avvik/tiltak. The
+  earlier hypothesis that an item has a single Område was disproved: some items cover several areas
+  (for example fire-sealing checks in basement and attic). `Anlegg`: a single value from the Anlegg list
 - `Tiltak` (text), `Tiltakstype` (fixed list), `Utføres av` (fixed list: Leverandør, Styret,
   Dugnad vår, Dugnad høst, Andelseier), `Prioritet` 1–4 (4 = law or life/health safety, 3 = prevents
   damage to the building, 2 = preventive/economic, 1 = comfort), `Foreslått leverandør` (text),
