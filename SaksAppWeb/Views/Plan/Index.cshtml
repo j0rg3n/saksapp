@@ -35,7 +35,7 @@
             {
                 <tr class="@(i.Id == selectedId ? "table-active" : "")" data-plan-id="@i.Id" style="cursor:pointer">
                     <td class="text-nowrap"><a asp-action="Index" asp-route-id="@i.Id" asp-route-q="@ViewBag.Query" class="plan-link">@i.Code</a></td>
-                    <td>@i.Area</td>
+                    <td>@i.AreaText</td>
                     <td>@i.Facility</td>
                     <td>@i.Title</td>
                     <td>@i.MeasureType</td>

@@ -44,7 +44,13 @@ public class PlanItem : SoftDeletableEntity
     [MaxLength(20)]
     public string Code { get; set; } = "";
 
-    [MaxLength(200)] public string? Area { get; set; }
+    /// <summary>Område: one or more values of the Område tree; a folder means everything in it.</summary>
+    public ICollection<PlanItemArea> Areas { get; set; } = new List<PlanItemArea>();
+
+    /// <summary>The names of the Område values, for display (needs <see cref="Areas"/> and their values loaded).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string AreaText => string.Join(", ", Areas.Select(a => a.ClassificationValue?.Name).Where(n => !string.IsNullOrEmpty(n)).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase));
+
     [MaxLength(200)] public string? Facility { get; set; }
 
     public string Title { get; set; } = "";
@@ -95,4 +101,14 @@ public class PlanSettings
 
     /// <summary>Year whose prices the costs are stated in; the plan is revised once a year.</summary>
     public int PriceYear { get; set; } = DateTime.UtcNow.Year;
+}
+
+/// <summary>Plan item ↔ Område value; each pair at most once.</summary>
+public class PlanItemArea
+{
+    public int Id { get; set; }
+    public int PlanItemId { get; set; }
+    public PlanItem PlanItem { get; set; } = null!;
+    public int ClassificationValueId { get; set; }
+    public ClassificationValue ClassificationValue { get; set; } = null!;
 }

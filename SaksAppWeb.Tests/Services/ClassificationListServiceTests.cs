@@ -131,4 +131,105 @@ public class ClassificationListServiceTests : IDisposable
         Assert.False((await _svc.SetActiveAsync(999, false)).Ok);
         Assert.False((await _svc.MoveAsync(999, 1)).Ok);
     }
+
+    // --- Område tree ------------------------------------------------------------------------------------------
+
+    private async Task<int> Area(string name, int? parent = null)
+    {
+        Assert.True((await _svc.AddAsync(ClassificationDimensions.Area, name, parent)).Ok);
+        _db.ChangeTracker.Clear();
+        return (await _db.ClassificationValues.SingleAsync(v => v.Name == name)).Id;
+    }
+
+    private async Task<List<(string Name, int Depth)>> Tree() =>
+        (await _svc.ListAsync())[ClassificationDimensions.Area].Select(r => (r.Value.Name, r.Depth)).ToList();
+
+    [Fact]
+    public async Task Tree_ListsDepthFirstWithDepth_AndSiblingsInSortOrder()
+    {
+        var common = await Area("Fellesarealer");
+        var basement = await Area("Kjeller", common);
+        await Area("Boder", basement);
+        await Area("Loft", common);
+        await Area("Fortau");
+
+        Assert.Equal([("Fellesarealer", 0), ("Kjeller", 1), ("Boder", 2), ("Loft", 1), ("Fortau", 0)], await Tree());
+        Assert.True((await _svc.ListAsync())[ClassificationDimensions.Area].Single(r => r.Value.Name == "Kjeller").HasChildren);
+    }
+
+    [Fact]
+    public async Task OnlyOmrådeCanHaveFolders_AndTheFolderMustExist()
+    {
+        var common = await Area("Fellesarealer");
+        Assert.False((await _svc.AddAsync(ClassificationDimensions.Facility, "Brann", common)).Ok);
+        Assert.False((await _svc.AddAsync(ClassificationDimensions.Area, "Kjeller", 9999)).Ok);
+        Assert.Single((await _svc.ListAsync())[ClassificationDimensions.Area]);
+    }
+
+    [Fact]
+    public async Task Reparent_MovesAValueWithEverythingInsideIt()
+    {
+        var common = await Area("Fellesarealer");
+        var yard = await Area("Bakgård", common);
+        await Area("Sykkelskur", yard);
+        var outside = await Area("Utvendig");
+
+        Assert.True((await _svc.ReparentAsync(yard, outside)).Ok);
+
+        Assert.Equal([("Fellesarealer", 0), ("Utvendig", 0), ("Bakgård", 1), ("Sykkelskur", 2)], await Tree());
+        Assert.True((await _svc.ReparentAsync(yard, null)).Ok); // back to the top
+        Assert.Equal(0, (await Tree()).Single(x => x.Name == "Bakgård").Depth);
+    }
+
+    [Fact]
+    public async Task Reparent_RefusesCyclesAndUnknownFolders()
+    {
+        var a = await Area("A");
+        var b = await Area("B", a);
+        var c = await Area("C", b);
+
+        Assert.False((await _svc.ReparentAsync(a, a)).Ok);   // into itself
+        Assert.False((await _svc.ReparentAsync(a, c)).Ok);   // into its own contents
+        Assert.False((await _svc.ReparentAsync(b, 9999)).Ok);
+        Assert.Equal([("A", 0), ("B", 1), ("C", 2)], await Tree());
+    }
+
+    [Fact]
+    public async Task MoveUpAndDown_ActsAmongSiblingsOnly()
+    {
+        var common = await Area("Fellesarealer");
+        await Area("Kjeller", common);
+        var loft = await Area("Loft", common);
+        await Area("Fortau");
+
+        await _svc.MoveAsync(loft, -1);
+
+        Assert.Equal([("Fellesarealer", 0), ("Loft", 1), ("Kjeller", 1), ("Fortau", 0)], await Tree());
+        await _svc.MoveAsync(loft, -1); // already first among its siblings: nothing moves into another folder
+        Assert.Equal([("Fellesarealer", 0), ("Loft", 1), ("Kjeller", 1), ("Fortau", 0)], await Tree());
+    }
+
+    [Fact]
+    public async Task NamesStayUniqueAcrossTheWholeTree()
+    {
+        var common = await Area("Fellesarealer");
+        await Area("Kjeller", common);
+        Assert.False((await _svc.AddAsync(ClassificationDimensions.Area, "KJELLER")).Ok); // top level, but the name is taken inside a folder
+    }
+
+    [Fact]
+    public async Task RelatedIds_AreTheValueItsContentsAndItsFolders()
+    {
+        var common = await Area("Fellesarealer");
+        var stairs = await Area("Oppganger", common);
+        var a = await Area("Trapperom A", stairs);
+        var basement = await Area("Kjeller", common);
+        var outside = await Area("Fortau");
+        var all = await _db.ClassificationValues.AsNoTracking().ToListAsync();
+
+        Assert.Equal(new[] { common, stairs, a }.OrderBy(x => x), ClassificationTree.RelatedIds(all, a).OrderBy(x => x));        // up
+        Assert.Equal(new[] { common, stairs, a, basement }.OrderBy(x => x), ClassificationTree.RelatedIds(all, common).OrderBy(x => x)); // down
+        Assert.Equal([outside], ClassificationTree.RelatedIds(all, outside));
+        Assert.Empty(ClassificationTree.RelatedIds(all, 9999));
+    }
 }

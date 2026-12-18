@@ -641,10 +641,15 @@ namespace SaksAppWeb.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
 
                     b.HasIndex("Dimension", "Name")
                         .IsUnique();
@@ -1030,10 +1035,6 @@ namespace SaksAppWeb.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Area")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1111,6 +1112,28 @@ namespace SaksAppWeb.Data.Migrations
                         .HasFilter("\"IsDeleted\" = 0");
 
                     b.ToTable("PlanItems");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemArea", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClassificationValueId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassificationValueId");
+
+                    b.HasIndex("PlanItemId", "ClassificationValueId")
+                        .IsUnique();
+
+                    b.ToTable("PlanItemAreas");
                 });
 
             modelBuilder.Entity("SaksAppWeb.Models.PlanItemDependency", b =>
@@ -1306,6 +1329,16 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("TiltakEvent");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.ClassificationValue", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.ClassificationValue", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.MeetingCase", b =>
                 {
                     b.HasOne("SaksAppWeb.Models.BoardCase", "BoardCase")
@@ -1450,6 +1483,25 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Meeting");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemArea", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.ClassificationValue", "ClassificationValue")
+                        .WithMany()
+                        .HasForeignKey("ClassificationValueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.PlanItem", "PlanItem")
+                        .WithMany("Areas")
+                        .HasForeignKey("PlanItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClassificationValue");
+
+                    b.Navigation("PlanItem");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.PlanItemDependency", b =>
                 {
                     b.HasOne("SaksAppWeb.Models.PlanItem", "DependsOnPlanItem")
@@ -1484,8 +1536,15 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("TiltakRelations");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.ClassificationValue", b =>
+                {
+                    b.Navigation("Children");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.PlanItem", b =>
                 {
+                    b.Navigation("Areas");
+
                     b.Navigation("DependsOn");
 
                     b.Navigation("RequiredBy");

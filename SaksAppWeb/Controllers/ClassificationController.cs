@@ -22,8 +22,12 @@ public class ClassificationController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> Add(string dimension, string? name, CancellationToken ct = default) =>
-        Done(_lists.AddAsync(dimension, name, ct), dimension);
+    public Task<IActionResult> Add(string dimension, string? name, int? parentId, CancellationToken ct = default) =>
+        Done(_lists.AddAsync(dimension, name, parentId, ct), dimension);
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public Task<IActionResult> Reparent(int id, string dimension, int? parentId, CancellationToken ct = default) =>
+        Done(_lists.ReparentAsync(id, parentId, ct), dimension);
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Rename(int id, string dimension, string? name, CancellationToken ct = default) =>

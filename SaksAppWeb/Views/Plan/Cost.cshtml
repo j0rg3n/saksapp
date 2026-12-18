@@ -23,8 +23,9 @@
 
     // One colour per Område, so the stacks can be read by area; items in the same area are split by white lines.
     var palette = new[] { "#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2", "#edc948", "#b07aa1", "#9c755f", "#bab0ac", "#ff9da7" };
-    var areas = Model.SelectMany(y => y.Segments).Select(s => s.Item.Area ?? "(uten område)").Distinct().OrderBy(a => a).ToList();
-    string Color(PlanItem i) => palette[areas.IndexOf(i.Area ?? "(uten område)") % palette.Length];
+    var groupOf = (Func<PlanItem, string>)ViewBag.AreaGroup;
+    var areas = Model.SelectMany(y => y.Segments).Select(s => groupOf(s.Item)).Distinct().OrderBy(a => a).ToList();
+    string Color(PlanItem i) => palette[areas.IndexOf(groupOf(i)) % palette.Length];
     string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     string Money(decimal d) => d.ToString("N0", new System.Globalization.CultureInfo("nb-NO"));
 }
@@ -62,7 +63,7 @@ else
                         var h = (double)(seg.Cost / axisMax) * plotH; var top = T + plotH - (double)((acc + seg.Cost) / axisMax) * plotH; acc += seg.Cost;
                         var i = seg.Item;
                         <rect class="plan-seg" x="@F(x)" y="@F(top)" width="@F(barW)" height="@F(h)" fill="@Color(i)" stroke="#fff" stroke-width="0.7"
-                              data-code="@i.Code" data-title="@i.Title" data-area="@i.Area" data-facility="@i.Facility" data-type="@i.MeasureType"
+                              data-code="@i.Code" data-title="@i.Title" data-area="@i.AreaText" data-facility="@i.Facility" data-type="@i.MeasureType"
                               data-by="@i.PerformedBy" data-trigger="@i.Trigger" data-last="@i.LastPerformedYear"
                               data-interval="@(i.IntervalCount is > 0 ? $"{i.IntervalCount} {PlanLists.UnitLabel(i.IntervalUnit, i.IntervalCount.Value)}" : "")"
                               data-next="@i.NextYear" data-cost="@Money(seg.Cost)" data-per="@(i.CostPerTime is null ? "" : Money(i.CostPerTime.Value))"

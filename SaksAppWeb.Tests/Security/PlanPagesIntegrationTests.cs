@@ -16,10 +16,15 @@ public class PlanPagesIntegrationTests : IClassFixture<PentestWebApplicationFact
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var roof = new PlanItem { Code = $"V-{Guid.NewGuid():N}"[..8], Title = "Eksempel tak", Area = "Område Æ", Facility = "Anlegg A",
+        ClassificationValue Area(string name) =>
+            db.ClassificationValues.FirstOrDefault(v => v.Dimension == "area" && v.Name == name)
+            ?? db.ClassificationValues.Add(new ClassificationValue { Dimension = "area", Name = name }).Entity;
+        var roof = new PlanItem { Code = $"V-{Guid.NewGuid():N}"[..8], Title = "Eksempel tak", Facility = "Anlegg A",
             PerformedBy = "Leverandør", NextYear = 2028, CostPerTime = 2000, IntervalCount = 40, IntervalUnit = PlanLists.UnitYears };
-        var facade = new PlanItem { Code = $"V-{Guid.NewGuid():N}"[..8], Title = "Eksempel fasade", Area = "Område B",
+        roof.Areas.Add(new PlanItemArea { ClassificationValue = Area("Område Æ") });
+        var facade = new PlanItem { Code = $"V-{Guid.NewGuid():N}"[..8], Title = "Eksempel fasade",
             PerformedBy = "Leverandør", NextYear = 2029, CostPerTime = 3500, Comment = "<b>ikke html</b>" };
+        facade.Areas.Add(new PlanItemArea { ClassificationValue = Area("Område B") });
         db.PlanItems.AddRange(roof, facade);
         await db.SaveChangesAsync();
         db.PlanItemDependencies.Add(new PlanItemDependency { PlanItemId = facade.Id, DependsOnPlanItemId = roof.Id });

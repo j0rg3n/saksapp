@@ -22,13 +22,14 @@ public class PlanController : Controller
     {
         // Filtered in memory: SQLite's LIKE is case-insensitive for ASCII only (not æ, ø, å), and a
         // plan has a few hundred rows at most.
-        var items = await _db.PlanItems.AsNoTracking().OrderBy(x => x.Code).ToListAsync(ct);
+        var items = await _db.PlanItems.AsNoTracking().Include(x => x.Areas).ThenInclude(a => a.ClassificationValue)
+            .OrderBy(x => x.Code).ToListAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(q))
         {
             q = q.Trim();
             bool Has(string? v) => v != null && v.Contains(q, StringComparison.OrdinalIgnoreCase);
-            items = items.Where(x => Has(x.Code) || Has(x.Title) || Has(x.Area) || Has(x.Facility)).ToList();
+            items = items.Where(x => Has(x.Code) || Has(x.Title) || Has(x.AreaText) || Has(x.Facility)).ToList();
         }
 
         ViewBag.Query = q;
@@ -48,6 +49,7 @@ public class PlanController : Controller
 
     private Task<PlanItem?> LoadDetailed(int id, CancellationToken ct) =>
         _db.PlanItems.AsNoTracking()
+            .Include(x => x.Areas).ThenInclude(a => a.ClassificationValue)
             .Include(x => x.DependsOn).ThenInclude(d => d.DependsOnPlanItem)
             .Include(x => x.RequiredBy).ThenInclude(d => d.PlanItem)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -55,11 +57,15 @@ public class PlanController : Controller
     /// <summary>Year-by-year cost as stacked bars, one segment per plan item.</summary>
     public async Task<IActionResult> Cost(int? from, int? to, CancellationToken ct = default)
     {
-        var items = await _db.PlanItems.AsNoTracking().ToListAsync(ct);
+        var items = await _db.PlanItems.AsNoTracking().Include(x => x.Areas).ThenInclude(a => a.ClassificationValue).ToListAsync(ct);
         var settings = await _db.PlanSettings.AsNoTracking().FirstOrDefaultAsync(ct);
 
         var start = Math.Clamp(from ?? DateTime.UtcNow.Year + 1, 2000, 2200);
         var end = Math.Clamp(to ?? start + 29, start, Math.Min(start + 60, 2260));
+
+        // The chart colours by the top-level group of an item's first Område (Fellesarealer, Bygningen utvendig, …)
+        var areaValues = await _db.ClassificationValues.AsNoTracking().Where(v => v.Dimension == ClassificationDimensions.Area).ToListAsync(ct);
+        ViewBag.AreaGroup = (Func<PlanItem, string>)(i => PlanAreaGroups.GroupOf(areaValues, i));
 
         ViewBag.PriceYear = settings?.PriceYear;
         ViewBag.Skipped = items.Count(i => !PlanCostService.InChart(i));

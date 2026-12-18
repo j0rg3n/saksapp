@@ -51,6 +51,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
     public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
+    public DbSet<PlanItemArea> PlanItemAreas => Set<PlanItemArea>();
     public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -123,6 +124,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ClassificationValue>(b =>
         {
             b.HasIndex(x => new { x.Dimension, x.Name }).IsUnique();
+
+            b.HasOne(x => x.Parent)
+                .WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<CaseEventClassification>(b =>
@@ -156,12 +162,28 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         });
 
         builder.Entity<PlanItem>().HasQueryFilter(x => !x.IsDeleted);
+        builder.Entity<PlanItemArea>().HasQueryFilter(x => !x.PlanItem.IsDeleted);
         builder.Entity<PlanItemDependency>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.DependsOnPlanItem.IsDeleted);
 
         builder.Entity<PlanItem>(b =>
         {
             b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = 0");
             b.Property(x => x.CostPerTime).HasPrecision(12, 2);
+        });
+
+        builder.Entity<PlanItemArea>(b =>
+        {
+            b.HasIndex(x => new { x.PlanItemId, x.ClassificationValueId }).IsUnique();
+
+            b.HasOne(x => x.PlanItem)
+                .WithMany(x => x.Areas)
+                .HasForeignKey(x => x.PlanItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(x => x.ClassificationValue)
+                .WithMany()
+                .HasForeignKey(x => x.ClassificationValueId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<PlanItemDependency>(b =>

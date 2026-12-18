@@ -26,9 +26,18 @@ public class PlanControllerTests : IDisposable
         if (File.Exists(_dbPath)) File.Delete(_dbPath);
     }
 
+    private ClassificationValue AreaValue(string name, int? parentId = null)
+    {
+        var v = _db.ClassificationValues.FirstOrDefault(x => x.Dimension == "area" && x.Name == name)
+                ?? _db.ClassificationValues.Add(new ClassificationValue { Dimension = "area", Name = name, ParentId = parentId }).Entity;
+        _db.SaveChanges();
+        return v;
+    }
+
     private PlanItem Add(string code, string title)
     {
-        var i = new PlanItem { Code = code, Title = title, Area = "Område A", Facility = "Anlegg A" };
+        var i = new PlanItem { Code = code, Title = title, Facility = "Anlegg A" };
+        i.Areas.Add(new PlanItemArea { ClassificationValue = AreaValue("Område A") });
         _db.PlanItems.Add(i);
         _db.SaveChanges();
         return i;
@@ -52,7 +61,7 @@ public class PlanControllerTests : IDisposable
     public async Task Index_Search_IsCaseInsensitive_IncludingNorwegianLetters()
     {
         var i = Add("V-001", "Rehabilitering av ÅPNING");
-        i.Area = "Ørnen";
+        i.Areas.Add(new PlanItemArea { ClassificationValue = AreaValue("Ørnen") });
         await _db.SaveChangesAsync();
         Add("V-002", "Annet");
         var c = new PlanController(_db);
@@ -108,5 +117,17 @@ public class PlanControllerTests : IDisposable
         Assert.Equal(new[] { 2027, 2028, 2029, 2030, 2031 }, years.Select(y => y.Year));
         Assert.Equal(new[] { 0m, 100m, 0m, 100m, 0m }, years.Select(y => y.Total));
         Assert.Equal(1, (int)c.ViewBag.Skipped);
+    }
+
+    [Fact]
+    public async Task Index_ShowsEveryAreaOfAnItem_AndSearchFindsAnyOfThem()
+    {
+        var i = Add("V-001", "Eksempel");
+        i.Areas.Add(new PlanItemArea { ClassificationValue = AreaValue("Loft") });
+        await _db.SaveChangesAsync();
+        var c = new PlanController(_db);
+
+        var r = Assert.IsType<List<PlanItem>>(Assert.IsType<ViewResult>(await c.Index(null, "loft")).Model);
+        Assert.Equal("Loft, Område A", Assert.Single(r).AreaText);
     }
 }
