@@ -401,7 +401,14 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - `Dugnad 2027`: one of the 2027 dugnads, spring or autumn (overlaps with `Utføres av`). These items
   are planned in detail now, for this year's dugnad. Items for dugnads in later years are not:
   they are revisited and planned in detail when that year arrives
-- `Under arbeid`: already triggered before the plan was made
+- `Under arbeid`: already triggered before the plan was made (the work is under way or ordered);
+  who is doing it goes in the comment
+- `Initiert av utfører`: the party doing the work starts it, for instance under a service agreement or
+  when the municipality initiates it; the board does not set the date
+- `Ved behov`: maintenance for which there is no data on when it is needed, such as areas exposed to
+  vandalism (locks, for instance); done when a need shows up
+- `Kosteplan`: the cyclic plan that divides responsibility for cleaning the entry area among the residents
+- Empty Trigger means not yet decided (TBD) and is shown as such
 - Import rules: `Utgår` items are not imported; `Duplikat?` items are held back for review (the
   comment explains the suspected duplicate)
 - Later link-ups: Årshjul, Google Calendar

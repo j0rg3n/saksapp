@@ -12,6 +12,9 @@ public static class PlanLists
         "Fordeles styremøte i januar",
         "Dugnad 2027",
         "Under arbeid",
+        "Initiert av utfører",
+        "Ved behov",
+        "Kosteplan",
     ];
 
     public static readonly string[] PerformedBy = ["Leverandør", "Styret", "Dugnad vår", "Dugnad høst", "Andelseier"];
