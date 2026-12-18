@@ -50,4 +50,18 @@ else
         }
     </ul>
 }
-<p class="small text-muted">Koblinger til avvik og tiltak kommer når avvik/tiltak har fått koblingsfeltene.</p>
+<h3 class="h6">Avvik og tiltak bak raden</h3>
+@if (Model.Events.Count == 0) { <p class="small text-muted">Ingen koblinger</p> }
+else
+{
+    <ul class="small">
+        @foreach (var e in Model.Events.OrderBy(x => x.CaseEventId))
+        {
+            var snippet = e.CaseEvent.Content.Length > 80 ? e.CaseEvent.Content[..80] + "…" : e.CaseEvent.Content;
+            <li>
+                <a asp-controller="CaseEvents" asp-action="Edit" asp-route-id="@e.CaseEventId">#@e.CaseEventId</a>
+                <span class="badge bg-secondary">@(e.CaseEvent.Category == "avvik" ? "avvik" : "tiltak")</span> @snippet
+            </li>
+        }
+    </ul>
+}

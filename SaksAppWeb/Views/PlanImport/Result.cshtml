@@ -1,0 +1,29 @@
+@model SaksAppWeb.Services.PlanImportResult
+@{
+    ViewData["Title"] = "Importresultat";
+}
+<h1 class="h3 mb-3">Importresultat</h1>
+
+@if (!Model.Ok)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+    <a class="btn btn-outline-secondary" asp-action="Index">Tilbake</a>
+}
+else
+{
+    <div class="alert alert-success">Importen er gjennomført.</div>
+    <table class="table table-sm w-auto">
+        <tr><td>Plan-rader opprettet</td><td class="text-end">@Model.Created</td></tr>
+        <tr><td>Overskrevet</td><td class="text-end">@Model.Updated</td></tr>
+        <tr><td>Eksisterende latt stå</td><td class="text-end">@Model.SkippedExisting</td></tr>
+        <tr><td>Avhengigheter</td><td class="text-end">@Model.Dependencies</td></tr>
+        <tr><td>Koblinger til avvik/tiltak</td><td class="text-end">@Model.EventLinks</td></tr>
+        <tr><td>Område opprettet i listen</td><td class="text-end">@Model.AreasCreated</td></tr>
+    </table>
+    @if (Model.Warnings.Count > 0)
+    {
+        <h2 class="h5">Advarsler</h2>
+        <ul>@foreach (var w in Model.Warnings) { <li>@w</li> }</ul>
+    }
+    <a class="btn btn-primary" asp-controller="Plan" asp-action="Index">Se vedlikeholdsplanen</a>
+}

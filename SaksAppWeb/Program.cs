@@ -91,6 +91,7 @@ builder.Services.AddScoped<IMinutesSaveService, MinutesSaveService>();
 builder.Services.AddScoped<CaseEventWorkflowService>();
 builder.Services.AddScoped<ClassificationListService>();
 builder.Services.AddScoped<ReviewImportService>();
+builder.Services.AddScoped<PlanImportService>();
 builder.Services.AddMemoryCache();
 
 builder.Services.AddControllersWithViews();

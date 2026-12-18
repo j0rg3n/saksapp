@@ -80,6 +80,9 @@ public class PlanItem : SoftDeletableEntity
     /// <summary>Risk reference as plain text until the risk register exists.</summary>
     [MaxLength(200)] public string? RiskRef { get; set; }
 
+    /// <summary>The avvik and tiltak events behind this item (many-to-many, visible from both ends).</summary>
+    public ICollection<PlanItemEvent> Events { get; set; } = new List<PlanItemEvent>();
+
     public ICollection<PlanItemDependency> DependsOn { get; set; } = new List<PlanItemDependency>();
     public ICollection<PlanItemDependency> RequiredBy { get; set; } = new List<PlanItemDependency>();
 }
@@ -111,4 +114,14 @@ public class PlanItemArea
     public PlanItem PlanItem { get; set; } = null!;
     public int ClassificationValueId { get; set; }
     public ClassificationValue ClassificationValue { get; set; } = null!;
+}
+
+/// <summary>Plan item ↔ avvik/tiltak event; each pair at most once.</summary>
+public class PlanItemEvent
+{
+    public int Id { get; set; }
+    public int PlanItemId { get; set; }
+    public PlanItem PlanItem { get; set; } = null!;
+    public int CaseEventId { get; set; }
+    public CaseEvent CaseEvent { get; set; } = null!;
 }

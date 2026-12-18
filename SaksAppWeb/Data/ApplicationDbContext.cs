@@ -52,6 +52,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PlanItem> PlanItems => Set<PlanItem>();
     public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
     public DbSet<PlanItemArea> PlanItemAreas => Set<PlanItemArea>();
+    public DbSet<PlanItemEvent> PlanItemEvents => Set<PlanItemEvent>();
     public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -163,6 +164,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<PlanItem>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<PlanItemArea>().HasQueryFilter(x => !x.PlanItem.IsDeleted);
+        builder.Entity<PlanItemEvent>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.CaseEvent.IsDeleted);
         builder.Entity<PlanItemDependency>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.DependsOnPlanItem.IsDeleted);
 
         builder.Entity<PlanItem>(b =>
@@ -183,6 +185,21 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             b.HasOne(x => x.ClassificationValue)
                 .WithMany()
                 .HasForeignKey(x => x.ClassificationValueId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<PlanItemEvent>(b =>
+        {
+            b.HasIndex(x => new { x.PlanItemId, x.CaseEventId }).IsUnique();
+
+            b.HasOne(x => x.PlanItem)
+                .WithMany(x => x.Events)
+                .HasForeignKey(x => x.PlanItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(x => x.CaseEvent)
+                .WithMany(x => x.PlanItems)
+                .HasForeignKey(x => x.CaseEventId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

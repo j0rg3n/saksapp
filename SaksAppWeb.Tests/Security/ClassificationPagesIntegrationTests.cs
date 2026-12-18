@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -140,5 +141,60 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         Assert.Contains("kan ikke flyttes inn i seg selv", page);
         page = await Post("Reparent", ("id", childId.ToString()), ("dimension", "area"), ("parentId", otherId.ToString()));
         Assert.True(page.IndexOf(other) < page.IndexOf(child));
+    }
+
+    [Fact]
+    public async Task PlanImport_IsAdminOnly_AndImportsThroughTheForms_WithLinksVisibleFromBothEnds()
+    {
+        var anon = _factory.CreateClientWithCookies();
+        Assert.Equal(HttpStatusCode.Redirect, (await anon.GetAsync("/PlanImport")).StatusCode);
+        var (member, _) = await _factory.CreateLoggedInClientAsync(Email(), "Passord1!", isApproved: true, isAdmin: false);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/PlanImport")).StatusCode);
+
+        int avvik;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SaksAppWeb.Data.ApplicationDbContext>();
+            var e = new SaksAppWeb.Models.CaseEvent { Category = "avvik", Content = "Eksempelavvik for plan" };
+            db.CaseEvents.Add(e);
+            await db.SaveChangesAsync();
+            avvik = e.Id;
+        }
+        var code = "V-" + (Random.Shared.Next(1000, 9999)).ToString();
+        var book = TestXlsx.PlanBook(TestXlsx.PlanRow(code, title: "Eksempel fra import", area: "Importrom", events: avvik.ToString(), cost: 12, next: 2030));
+
+        var (admin, _) = await _factory.CreateLoggedInClientAsync(Email(), "Passord1!", isApproved: true, isAdmin: true);
+        var token = PentestWebApplicationFactory.ExtractAntiForgeryToken(await admin.GetStringAsync("/PlanImport"));
+        var upload = new MultipartFormDataContent
+        {
+            { new StringContent(token), "__RequestVerificationToken" },
+            { new StringContent("Vedlikeholdsplan"), "sheetName" },
+            { new ByteArrayContent(book), "file", "plan.xlsx" },
+        };
+        var preview = WebUtility.HtmlDecode(await (await admin.PostAsync("/PlanImport/Preview", upload)).Content.ReadAsStringAsync());
+        Assert.Contains("Dette er en forhåndsvisning", preview);
+        Assert.Contains("Importrom", preview);
+        var planToken = System.Text.RegularExpressions.Regex.Match(preview, "name=\"token\" value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.NotEmpty(planToken);
+
+        var result = WebUtility.HtmlDecode(await (await admin.PostAsync("/PlanImport/Apply", new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("__RequestVerificationToken", PentestWebApplicationFactory.ExtractAntiForgeryToken(preview)),
+            new KeyValuePair<string, string>("token", planToken),
+            new KeyValuePair<string, string>("createAreas", "Importrom"),
+        }))).Content.ReadAsStringAsync());
+        Assert.Contains("Importen er gjennomført", result);
+
+        int planId;
+        using (var check = _factory.Services.CreateScope())
+        {
+            var cdb = check.ServiceProvider.GetRequiredService<SaksAppWeb.Data.ApplicationDbContext>();
+            planId = (await cdb.PlanItems.SingleAsync(p => p.Code == code)).Id;
+        }
+        var panel = WebUtility.HtmlDecode(await admin.GetStringAsync($"/Plan/Details/{planId}"));
+        Assert.Contains($"#{avvik}", panel);                                    // plan item -> event
+        Assert.Contains("Importrom", panel);
+        var eventPage = WebUtility.HtmlDecode(await admin.GetStringAsync($"/CaseEvents/Edit/{avvik}"));
+        Assert.Contains(code, eventPage);                                       // event -> plan item
     }
 }

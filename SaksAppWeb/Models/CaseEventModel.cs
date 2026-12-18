@@ -54,6 +54,7 @@ public class CaseEvent : SoftDeletableEntity
     public ICollection<CaseEventRelation> TiltakRelations { get; set; } = new List<CaseEventRelation>();
     public ICollection<CaseEventRelation> AvvikRelations { get; set; } = new List<CaseEventRelation>();
 
+    public ICollection<PlanItemEvent> PlanItems { get; set; } = new List<PlanItemEvent>();
     public ICollection<CaseEventCase> Cases { get; set; } = new List<CaseEventCase>();
     public ICollection<CaseEventAttachment> Attachments { get; set; } = new List<CaseEventAttachment>();
     public MeetingEventLink? MeetingLink { get; set; }

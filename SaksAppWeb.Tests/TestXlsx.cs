@@ -99,4 +99,28 @@ public static class TestXlsx
 
     public static byte[] ReviewBook(params IReadOnlyList<Cell?>[] rows) =>
         Build("1 Avviksregister", new[] { Header() }.Concat(rows).ToList());
+
+    // --- The plan workbook ---------------------------------------------------------------------------------
+
+    public static readonly string[] PlanHeader =
+    [
+        "ID", "Område", "Anlegg", "Tiltak", "Tiltakstype", "Utføres av", "Trigger", "Må utføres etter", "Mulig allerede dekket av",
+        "Kommentar", "Foreslått leverandør", "Sist utført (år)", "Intervall (år)", "Neste år", "Kostnad per gang (tusen kr, 2026)",
+        "Kostnadsgrunnlag", "Prioritet (1–4)", "Risiko-ref", "Avvik-ref", "Historikk (rad)", "TBD – se Dokumentasjon",
+    ];
+
+    /// <summary>One plan row; numbers are written as number cells like in the real file.</summary>
+    public static IReadOnlyList<Cell?> PlanRow(string code, string title = "Eksempeltiltak", string? area = "Kjeller", string? facility = "Anlegg A",
+        string? type = "Kontroll", string? by = "Leverandør", string? trigger = "Årshjul: Fast", string? dependsOn = null, string? covered = null,
+        string? comment = null, string? supplier = null, double? last = null, double? interval = null, double? next = null, double? cost = null,
+        string? basis = null, double? priority = 3, string? risk = null, string? events = null)
+    {
+        Cell? S(string? v) => v is null ? null : new Str(v);
+        Cell? N(double? v) => v is null ? null : new Num(v.Value);
+        return [S(code), S(area), S(facility), S(title), S(type), S(by), S(trigger), S(dependsOn), S(covered), S(comment), S(supplier),
+            N(last), N(interval), N(next), N(cost), S(basis), N(priority), S(risk), S(events), null, null];
+    }
+
+    public static byte[] PlanBook(params IReadOnlyList<Cell?>[] rows) =>
+        Build("Vedlikeholdsplan", new[] { (IReadOnlyList<Cell?>)PlanHeader.Select(h => (Cell?)new Str(h)).ToList() }.Concat(rows).ToList());
 }

@@ -77,6 +77,21 @@
         {
             var otherLabel = Model.Category == "avvik" ? "tiltak" : "avvik";
             <hr class="my-4" />
+            <h5>Vedlikeholdsplan</h5>
+            @if (!Model.PlanItems.Any())
+            {
+                <p class="text-muted">Ingen plan-rader peker hit.</p>
+            }
+            else
+            {
+                <ul class="list-unstyled mb-3">
+                    @foreach (var p in Model.PlanItems)
+                    {
+                        <li><a asp-controller="Plan" asp-action="Index" asp-route-id="@p.Id">@p.Code</a> <span class="small">@p.Title</span></li>
+                    }
+                </ul>
+            }
+            <hr class="my-4" />
             <h5>Koblede @(otherLabel)</h5>
             @if (!Model.Linked.Any())
             {

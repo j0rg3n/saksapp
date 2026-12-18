@@ -41,6 +41,8 @@ public record ClassificationOption(int Id, string Name, bool IsActive, int Depth
 /// <summary>One entry of an Område filter or picker: the value with its depth in the tree.</summary>
 public record AreaFilterOption(int Id, string Name, int Depth);
 
+public record PlanItemRef(int Id, string Code, string Title);
+
 public record LinkedEventRow(int Id, string Category, string Snippet, string? Status);
 
 public record LinkedCaseSummary(int Id, int CaseNumber, string Title, string? Theme);
@@ -99,6 +101,9 @@ public class CaseEventEditVm : CaseEventFormVm
     public bool ClosedAtIsEstimate { get; set; }
 
     public IReadOnlyList<CaseEventAttachmentVm> Attachments { get; set; } = Array.Empty<CaseEventAttachmentVm>();
+
+    /// <summary>Plan items this event is behind (read-only here; the links are made by the plan import).</summary>
+    public IReadOnlyList<PlanItemRef> PlanItems { get; set; } = Array.Empty<PlanItemRef>();
 
     /// <summary>Avvik↔tiltak counterparts, shown with unlink.</summary>
     public IReadOnlyList<LinkedEventRow> Linked { get; set; } = Array.Empty<LinkedEventRow>();

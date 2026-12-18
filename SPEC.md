@@ -444,6 +444,28 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   excluded; items **without a cost are left out of the chart only**. Cash, fund and loans come in
   a later iteration
 
+*Import of the plan workbook (one-time)*
+- Admin-only page `/PlanImport`, linked from the Lister page. Upload an `.xlsx` (max 10 MB, sheet
+  `Vedlikeholdsplan`), read the dry-run report, then apply. The upload is held in memory for 30 minutes
+  and never written to disk. Columns are found by header text
+- Rules: `Utgår` rows are not imported and `Duplikat?` rows are held back. An empty Trigger means not
+  yet decided; a Trigger outside the fixed list is left empty and its text is put first in Kommentar.
+  `Utføres av` is matched to the fixed list ignoring case and parentheses (`Dugnad (vår)` → `Dugnad vår`)
+- `Område` cells are sets (comma-separated names); the old names `Fellesareal` and `Fellesareal (alt!)`
+  mean the Fellesarealer folder. Unknown names are listed and only created if an admin ticks them
+- Intervals are stated in years in the sheet: whole years stay years, 0.25 becomes 3 months, other
+  fractions months or weeks. `Neste år` is imported as written (`2028?` is read as 2028 and reported);
+  where it is empty and `Sist utført` and the interval are known, it is computed (never earlier than
+  the next plan year)
+- The price year is read from the cost column's header (for example "tusen kr, 2026") and stored on the
+  plan; a different price year than the plan already has blocks the import
+- `Må utføres etter` becomes dependencies. `Avvik-ref` (event Ids) becomes links to avvik/tiltak events,
+  shown in the plan item's detail panel and on the event's edit page; Ids that are not avvik or tiltak
+  are reported and skipped. `Mulig allerede dekket av`, `Historikk` and the documentation references
+  are not imported
+- Plan IDs that already exist are left alone unless the admin chooses to overwrite them. Apply re-plans
+  against the current data and runs in one transaction; nothing is applied while anything blocks
+
 *Documentation and archive*
 - The text-only index of the full scanned archive (OCR text, file name, year, document type) is
   imported and searchable; the archive documents themselves stay outside the app for now because of

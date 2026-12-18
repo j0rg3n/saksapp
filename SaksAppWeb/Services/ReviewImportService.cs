@@ -68,10 +68,6 @@ public class ReviewImportService
         _lists = lists;
     }
 
-    /// <summary>The sheet's two names for "all common areas" (SPEC: Område is a tree); both mean the Fellesarealer folder.</summary>
-    public const string AllCommonAreas = "Fellesarealer";
-    private static readonly string[] LegacyAreaNames = ["Fellesareal", "Fellesareal (alt!)"];
-
     private sealed record EventInfo(int Id, string Category, string? Status, DateOnly? ClosedAt, DateTimeOffset CreatedAt);
 
     public async Task<ReviewImportPlan> PlanAsync(ReviewSheet sheet, CancellationToken ct = default)
@@ -174,8 +170,7 @@ public class ReviewImportService
                 var known = new List<int>();
                 foreach (var written in names)
                 {
-                    var name = dimension == ClassificationDimensions.Area && LegacyAreaNames.Contains(written, StringComparer.OrdinalIgnoreCase)
-                        ? AllCommonAreas : written;
+                    var name = AreaNameAliases.Resolve(dimension, written);
                     var v = values.FirstOrDefault(x => x.Dimension == dimension && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
                     if (v is not null) { known.Add(v.Id); continue; }
                     var key = (dimension, name.ToLowerInvariant());

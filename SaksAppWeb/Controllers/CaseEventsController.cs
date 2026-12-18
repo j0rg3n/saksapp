@@ -452,6 +452,10 @@ public class CaseEventsController : Controller
         var linked = await _workflow.LinkedEventsAsync(vm.Id, ct);
         vm.Linked = linked.Select(e => new LinkedEventRow(e.Id, e.Category, Snippet(e.Content), e.Status)).ToList();
 
+        vm.PlanItems = (await _db.PlanItemEvents.AsNoTracking().Where(l => l.CaseEventId == vm.Id)
+                .Select(l => new { l.PlanItem.Id, l.PlanItem.Code, l.PlanItem.Title }).ToListAsync(ct))
+            .OrderBy(p => p.Code).Select(p => new PlanItemRef(p.Id, p.Code, p.Title)).ToList();
+
         var opposite = category == CaseEventCategories.Avvik ? CaseEventCategories.Tiltak
             : category == CaseEventCategories.Tiltak ? CaseEventCategories.Avvik : null;
         if (opposite is null) { vm.LinkCandidates = Array.Empty<LinkedEventRow>(); return; }

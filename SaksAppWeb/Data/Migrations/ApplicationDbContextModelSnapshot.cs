@@ -1158,6 +1158,28 @@ namespace SaksAppWeb.Data.Migrations
                     b.ToTable("PlanItemDependencies");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CaseEventId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseEventId");
+
+                    b.HasIndex("PlanItemId", "CaseEventId")
+                        .IsUnique();
+
+                    b.ToTable("PlanItemEvents");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.PlanSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -1521,6 +1543,25 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("PlanItem");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemEvent", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.CaseEvent", "CaseEvent")
+                        .WithMany("PlanItems")
+                        .HasForeignKey("CaseEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.PlanItem", "PlanItem")
+                        .WithMany("Events")
+                        .HasForeignKey("PlanItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CaseEvent");
+
+                    b.Navigation("PlanItem");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.CaseEvent", b =>
                 {
                     b.Navigation("Attachments");
@@ -1532,6 +1573,8 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Classifications");
 
                     b.Navigation("MeetingLink");
+
+                    b.Navigation("PlanItems");
 
                     b.Navigation("TiltakRelations");
                 });
@@ -1546,6 +1589,8 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Areas");
 
                     b.Navigation("DependsOn");
+
+                    b.Navigation("Events");
 
                     b.Navigation("RequiredBy");
                 });
