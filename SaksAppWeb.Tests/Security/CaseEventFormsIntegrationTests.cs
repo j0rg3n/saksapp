@@ -98,4 +98,39 @@ public class CaseEventFormsIntegrationTests : IClassFixture<PentestWebApplicatio
         var log = WebUtility.HtmlDecode(await client.GetStringAsync("/CaseEvents"));
         Assert.Contains("Lukket 01.03.2025 ~", log);
     }
+
+    /// <summary>
+    /// Which blocks an edit form shows is decided by the server, so it is right without JavaScript:
+    /// avvik get everything, tiltak get classification only, other events get neither.
+    /// </summary>
+    [Theory]
+    [InlineData("avvik", true, true)]
+    [InlineData("tiltak", true, false)]
+    [InlineData("general", false, false)]
+    public async Task EditForm_ShowsOnlyTheFieldsThatApplyToTheEventType(string category, bool classified, bool avvikOnly)
+    {
+        int id;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var e = new CaseEvent { Category = category, Content = "Eksempel" };
+            db.CaseEvents.Add(e);
+            await db.SaveChangesAsync();
+            id = e.Id;
+        }
+        var (client, _) = await _factory.CreateLoggedInClientAsync($"ev-{Guid.NewGuid():N}@example.test", "Passord1!");
+
+        var html = await client.GetStringAsync($"/CaseEvents/Edit/{id}");
+
+        bool Hidden(string attribute)
+        {
+            var tags = System.Text.RegularExpressions.Regex.Matches(html, $@"<div[^>]*{attribute}[^>]*>")
+                .Select(m => m.Value).ToList();
+            Assert.NotEmpty(tags);
+            return tags.All(t => t.Contains("d-none"));
+        }
+
+        Assert.Equal(!classified, Hidden("data-classified-only"));
+        Assert.Equal(!avvikOnly, Hidden("data-avvik-only")); // includes the Status block, which comes after the shared partial
+    }
 }

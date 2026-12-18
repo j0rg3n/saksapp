@@ -35,7 +35,7 @@
                 <span asp-validation-for="Content" class="text-danger"></span>
             </div>
             <partial name="_EventFields" model="Model" />
-            <div data-avvik-only class="border rounded p-3 mb-3">
+            <div data-avvik-only class="border rounded p-3 mb-3 @(Model.Category == "avvik" ? "" : "d-none")">
                 <h2 class="h6">Status</h2>
                 <div class="mb-2">
                     <div class="form-check form-check-inline">

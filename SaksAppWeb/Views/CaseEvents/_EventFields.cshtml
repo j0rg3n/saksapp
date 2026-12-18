@@ -1,8 +1,13 @@
 @using SaksAppWeb.Models
 @model SaksAppWeb.Models.ViewModels.CaseEventFormVm
+@{
+    // Initial state is rendered by the server so it never depends on script timing; the script below only follows later changes.
+    var showClassified = Model.Category is "avvik" or "tiltak";
+    var showAvvikOnly = Model.Category == "avvik";
+}
 
 @* Classification (avvik and tiltak) and the avvik-only fields. Shown or hidden by the Kategori select; the server enforces it anyway. *@
-<div data-classified-only>
+<div data-classified-only class="@(showClassified ? "" : "d-none")">
     <div class="row mb-3">
         @foreach (var dim in ClassificationDimensions.All)
         {
@@ -28,7 +33,7 @@
     </div>
 </div>
 
-<div data-avvik-only>
+<div data-avvik-only class="@(showAvvikOnly ? "" : "d-none")">
     <div class="mb-3">
         <label asp-for="ProposedSolutions" class="form-label">Løsninger som bør vurderes</label>
         <textarea asp-for="ProposedSolutions" class="form-control" rows="3"></textarea>
@@ -51,6 +56,8 @@
             document.querySelectorAll('[data-classified-only]').forEach(function (e) { e.classList.toggle('d-none', v !== 'avvik' && v !== 'tiltak'); });
         }
         select.addEventListener('change', apply);
+        // Also once the whole page exists: blocks that come after this partial (the status block on Edit) are not in the DOM yet here.
+        document.addEventListener('DOMContentLoaded', apply);
         apply();
     })();
 </script>
