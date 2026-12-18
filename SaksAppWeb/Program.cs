@@ -103,6 +103,8 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     db.Database.Migrate();
+
+    await DevelopmentDebugUser.EnsureAsync(scope.ServiceProvider, app.Environment, app.Configuration);
 }
 
 // Must run before anything that inspects the scheme or the client address.

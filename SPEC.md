@@ -694,6 +694,13 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
   cookies are `Secure`). The TLS proxy (`saksapp.test`, to exercise HSTS and secure cookies) is the
   opt-in compose profile `tls`, because it needs ports 80/443 that other local tools often hold.
   The deploy script sends only `docker-compose.yml` and `Caddyfile`, so none of this reaches production.
+- **Debug user (local only)**: when the app runs with `ASPNETCORE_ENVIRONMENT=Development` **and**
+  `DebugUser__Password` is set (in the local `secret.env`, never in the repository), startup ensures an
+  approved, confirmed admin `debug@saksapp.test` with that password, so the local preview can be used
+  without working e-mail confirmation. In any other environment, or without the variable, nothing is
+  created. The password is generated per machine and is not written to code, tests, issues or commits.
+  Automated tests do not use it: they create their own users with `CreateLoggedInClientAsync`, and the
+  plan pages are rendered through the full pipeline as such a user.
 - `deployment/*.sh` read `UPCLOUD__HOST` from the prod directory via `deployment/_env.sh`, and
   `deploy-upcloud.sh` builds its image stream without writing a tarball.
 
