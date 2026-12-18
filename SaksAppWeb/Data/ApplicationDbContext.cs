@@ -53,6 +53,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PlanItemDependency> PlanItemDependencies => Set<PlanItemDependency>();
     public DbSet<PlanItemArea> PlanItemAreas => Set<PlanItemArea>();
     public DbSet<PlanItemEvent> PlanItemEvents => Set<PlanItemEvent>();
+    public DbSet<RiskItem> RiskItems => Set<RiskItem>();
+    public DbSet<RiskArea> RiskAreas => Set<RiskArea>();
+    public DbSet<PlanItemRisk> PlanItemRisks => Set<PlanItemRisk>();
     public DbSet<PlanSettings> PlanSettings => Set<PlanSettings>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -165,6 +168,29 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<PlanItem>().HasQueryFilter(x => !x.IsDeleted);
         builder.Entity<PlanItemArea>().HasQueryFilter(x => !x.PlanItem.IsDeleted);
         builder.Entity<PlanItemEvent>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.CaseEvent.IsDeleted);
+        builder.Entity<RiskItem>().HasQueryFilter(x => !x.IsDeleted);
+        builder.Entity<RiskArea>().HasQueryFilter(x => !x.RiskItem.IsDeleted);
+        builder.Entity<PlanItemRisk>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.RiskItem.IsDeleted);
+
+        builder.Entity<RiskItem>(b =>
+        {
+            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = 0");
+            b.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<RiskArea>(b =>
+        {
+            b.HasIndex(x => new { x.RiskItemId, x.ClassificationValueId }).IsUnique();
+            b.HasOne(x => x.RiskItem).WithMany(x => x.Areas).HasForeignKey(x => x.RiskItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.ClassificationValue).WithMany().HasForeignKey(x => x.ClassificationValueId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<PlanItemRisk>(b =>
+        {
+            b.HasIndex(x => new { x.PlanItemId, x.RiskItemId }).IsUnique();
+            b.HasOne(x => x.PlanItem).WithMany(x => x.Risks).HasForeignKey(x => x.PlanItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.RiskItem).WithMany(x => x.PlanItems).HasForeignKey(x => x.RiskItemId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<PlanItemDependency>().HasQueryFilter(x => !x.PlanItem.IsDeleted && !x.DependsOnPlanItem.IsDeleted);
 
         builder.Entity<PlanItem>(b =>

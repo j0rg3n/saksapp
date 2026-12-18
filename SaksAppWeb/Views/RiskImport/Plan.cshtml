@@ -1,0 +1,70 @@
+@model SaksAppWeb.Services.RiskImportPlan
+@using SaksAppWeb.Models
+@using SaksAppWeb.Services
+@{
+    ViewData["Title"] = "Forhåndsvisning av risikoimport";
+    string Sev(ImportSeverity s) => s switch { ImportSeverity.Blocking => "table-danger", ImportSeverity.Warning => "table-warning", _ => "" };
+    string SevText(ImportSeverity s) => s switch { ImportSeverity.Blocking => "Stopper", ImportSeverity.Warning => "Advarsel", _ => "Info" };
+}
+<h1 class="h3 mb-3">Forhåndsvisning: @ViewBag.FileName</h1>
+<div class="alert alert-secondary">Dette er en forhåndsvisning. Ingenting er lagret ennå.</div>
+
+<table class="table table-sm w-auto">
+    <tr><td>Rader i arket</td><td class="text-end">@Model.SheetRows</td></tr>
+    <tr><td>Nye risikoer</td><td class="text-end">@Model.New</td></tr>
+    <tr><td>Finnes allerede i appen (ID)</td><td class="text-end">@Model.Existing</td></tr>
+    <tr><td>Plan-rader som kobles til risikoer (Risiko-ref)</td><td class="text-end">@Model.PlanLinksToMake</td></tr>
+</table>
+
+@if (Model.Issues.Count > 0)
+{
+    <h2 class="h5 mt-4">Merknader (@Model.Issues.Count)</h2>
+    <table class="table table-sm">
+        <thead><tr><th>Type</th><th>Rad</th><th>Melding</th></tr></thead>
+        <tbody>
+        @foreach (var i in Model.Issues.OrderBy(x => x.Severity).ThenBy(x => x.SheetRow))
+        {
+            <tr class="@Sev(i.Severity)"><td>@SevText(i.Severity)</td><td>@i.SheetRow</td><td>@i.Message</td></tr>
+        }
+        </tbody>
+    </table>
+}
+
+@if (Model.HasBlocking)
+{
+    @if (Model.UnknownValues.Count > 0)
+    {
+        <h2 class="h5 mt-4">Verdier som ikke finnes i listene</h2>
+        <ul>@foreach (var u in Model.UnknownValues) { <li>@ClassificationDimensions.Label(u.Dimension): «@u.Name» (@u.Rows rader)</li> }</ul>
+    }
+    <div class="alert alert-danger">Importen kan ikke gjennomføres før feilene som «Stopper» er rettet i regnearket.</div>
+    <a class="btn btn-outline-secondary" asp-action="Index">Tilbake</a>
+}
+else
+{
+    <form method="post" asp-action="Apply">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="token" value="@ViewBag.Token" />
+
+        @if (Model.UnknownValues.Count > 0)
+        {
+            <p class="small text-muted">Merk av verdier som skal opprettes i listene (Område havner øverst i treet; flytt dem etterpå under Lister). Umerkede settes ikke på risikoene.</p>
+            <ul class="list-unstyled">
+            @foreach (var u in Model.UnknownValues)
+            {
+                <li><label><input type="checkbox" name="createValues" value="@(u.Dimension + "|" + u.Name)" /> @ClassificationDimensions.Label(u.Dimension): «@u.Name» (@u.Rows rader)</label></li>
+            }
+            </ul>
+        }
+        @if (Model.Existing > 0)
+        {
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="overwrite" name="overwrite" value="true" />
+                <label class="form-check-label" for="overwrite">Overskriv @Model.Existing eksisterende risikoer med samme ID (ellers lar jeg dem stå)</label>
+            </div>
+        }
+        <button class="btn btn-primary" type="submit"
+                onclick="return confirm('Gjennomføre importen? Endringene gjøres i én operasjon.')">Gjennomfør import</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Avbryt</a>
+    </form>
+}

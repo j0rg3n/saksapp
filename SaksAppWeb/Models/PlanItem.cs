@@ -83,6 +83,8 @@ public class PlanItem : SoftDeletableEntity
     /// <summary>The avvik and tiltak events behind this item (many-to-many, visible from both ends).</summary>
     public ICollection<PlanItemEvent> Events { get; set; } = new List<PlanItemEvent>();
 
+    public ICollection<PlanItemRisk> Risks { get; set; } = new List<PlanItemRisk>();
+
     public ICollection<PlanItemDependency> DependsOn { get; set; } = new List<PlanItemDependency>();
     public ICollection<PlanItemDependency> RequiredBy { get; set; } = new List<PlanItemDependency>();
 }

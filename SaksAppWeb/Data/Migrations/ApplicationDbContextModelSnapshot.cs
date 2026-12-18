@@ -1180,6 +1180,28 @@ namespace SaksAppWeb.Data.Migrations
                     b.ToTable("PlanItemEvents");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemRisk", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RiskItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RiskItemId");
+
+                    b.HasIndex("PlanItemId", "RiskItemId")
+                        .IsUnique();
+
+                    b.ToTable("PlanItemRisks");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.PlanSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -1192,6 +1214,108 @@ namespace SaksAppWeb.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("PlanSettings");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.RiskArea", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClassificationValueId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RiskItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassificationValueId");
+
+                    b.HasIndex("RiskItemId", "ClassificationValueId")
+                        .IsUnique();
+
+                    b.ToTable("RiskAreas");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.RiskItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ActionsToConsider")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Barriers")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Consequence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("Deadline")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeletedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Documentation")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Facility")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("LastAssessed")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Probability")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Responsible")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = 0");
+
+                    b.ToTable("RiskItems");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -1562,6 +1686,54 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("PlanItem");
                 });
 
+            modelBuilder.Entity("SaksAppWeb.Models.PlanItemRisk", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.PlanItem", "PlanItem")
+                        .WithMany("Risks")
+                        .HasForeignKey("PlanItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.RiskItem", "RiskItem")
+                        .WithMany("PlanItems")
+                        .HasForeignKey("RiskItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PlanItem");
+
+                    b.Navigation("RiskItem");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.RiskArea", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.ClassificationValue", "ClassificationValue")
+                        .WithMany()
+                        .HasForeignKey("ClassificationValueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SaksAppWeb.Models.RiskItem", "RiskItem")
+                        .WithMany("Areas")
+                        .HasForeignKey("RiskItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClassificationValue");
+
+                    b.Navigation("RiskItem");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.RiskItem", b =>
+                {
+                    b.HasOne("SaksAppWeb.Models.ClassificationValue", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("SaksAppWeb.Models.CaseEvent", b =>
                 {
                     b.Navigation("Attachments");
@@ -1593,6 +1765,15 @@ namespace SaksAppWeb.Data.Migrations
                     b.Navigation("Events");
 
                     b.Navigation("RequiredBy");
+
+                    b.Navigation("Risks");
+                });
+
+            modelBuilder.Entity("SaksAppWeb.Models.RiskItem", b =>
+                {
+                    b.Navigation("Areas");
+
+                    b.Navigation("PlanItems");
                 });
 #pragma warning restore 612, 618
         }

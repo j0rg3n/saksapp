@@ -22,7 +22,17 @@
     <dt class="col-5">Neste år</dt><dd class="col-7">@Or(Model.NextYear)</dd>
     <dt class="col-5">Kostnad per gang</dt><dd class="col-7">@(Model.CostPerTime is null ? "–" : $"{Model.CostPerTime:0.##} tusen kr")</dd>
     <dt class="col-5">Kostnadsgrunnlag</dt><dd class="col-7">@Or(Model.CostBasis)</dd>
-    <dt class="col-5">Risiko</dt><dd class="col-7">@Or(Model.RiskRef)</dd>
+    <dt class="col-5">Risiko</dt>
+    <dd class="col-7">
+        @if (Model.Risks.Count == 0) { @Or(Model.RiskRef) }
+        else
+        {
+            @foreach (var r in Model.Risks.OrderBy(x => x.RiskItem.Code))
+            {
+                <a asp-controller="Risk" asp-action="Index" asp-route-id="@r.RiskItemId" title="@r.RiskItem.Title">@r.RiskItem.Code</a>@: 
+            }
+        }
+    </dd>
 </dl>
 @if (!string.IsNullOrWhiteSpace(Model.Comment))
 {

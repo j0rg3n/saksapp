@@ -92,6 +92,7 @@ builder.Services.AddScoped<CaseEventWorkflowService>();
 builder.Services.AddScoped<ClassificationListService>();
 builder.Services.AddScoped<ReviewImportService>();
 builder.Services.AddScoped<PlanImportService>();
+builder.Services.AddScoped<RiskImportService>();
 builder.Services.AddMemoryCache();
 
 builder.Services.AddControllersWithViews();

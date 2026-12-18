@@ -1,0 +1,109 @@
+@using SaksAppWeb.Models
+@using SaksAppWeb.Models.ViewModels
+@model List<RiskItem>
+@{
+    ViewData["Title"] = "Risikoregister";
+    int? selectedId = ViewBag.SelectedId as int?;
+}
+@functions {
+    public static string PriorityClass(string? p) => p switch { "Høy" => "bg-danger", "Middels" => "bg-warning text-dark", "Lav" => "bg-success", _ => "bg-secondary" };
+}
+
+<h1 class="h3">Risikoregister</h1>
+@if (TempData["Info"] is string info) { <div class="alert alert-info py-1">@info</div> }
+<details class="mb-2 small">
+    <summary>Hva er en risiko her, og hvorfor bare én kategori?</summary>
+    <p class="mt-2 mb-1">
+        En risiko er et forventet avvik: noe som kan skje, vurdert som sannsynlighet (1–3) × konsekvens (1–3). Kjente avvik hører hjemme i
+        hendelsesloggen, ikke her. Oppfølging er planlagte tiltak i vedlikeholdsplanen.
+    </p>
+    <p class="mb-1">
+        Hver risiko har <strong>nøyaktig én</strong> kategori, fordi vurderingen avhenger av hva slags skade det er snakk om. Kan én årsak gi ulike skader,
+        registreres én risiko per skade. Eksempel: en avfukter i kjelleren kan svikte på to måter. (1) Den slutter å fjerne fuktighet: fuktigheten stiger,
+        bygget kan skades og i verste fall gir det sopp som er helseskadelig. Kategori <em>Sopp og fukt</em>, høy konsekvens; tiltak er jevnlig filterskift og
+        fuktovervåking. (2) Den støyer: beboere over forstyrres, for eksempel om natten. Kategori <em>Støyforurensning</em>, lavere konsekvens; tiltak er
+        timer og samtale med de som berøres. Dette er to risikoer, ikke én.
+    </p>
+</details>
+<form method="get" class="d-flex flex-wrap gap-2 mb-2">
+    <input name="q" value="@ViewBag.Query" class="form-control form-control-sm w-auto" placeholder="Søk i ID, hendelse, område, anlegg" />
+    <select name="category" class="form-select form-select-sm w-auto" aria-label="Kategori" onchange="this.form.submit()">
+        <option value="">Alle kategorier</option>
+        @foreach (var c in (List<ClassificationValue>)ViewBag.Categories)
+        {
+            <option value="@c.Id" selected="@((int?)ViewBag.CategoryFilter == c.Id)">@c.Name</option>
+        }
+    </select>
+    <select name="area" class="form-select form-select-sm w-auto" aria-label="Område" onchange="this.form.submit()">
+        <option value="">Alle områder</option>
+        @foreach (var o in (List<AreaFilterOption>)ViewBag.AreaOptions)
+        {
+            <option value="@o.Id" selected="@((int?)ViewBag.AreaFilter == o.Id)">@(new string('\u00a0', o.Depth * 3))@o.Name</option>
+        }
+    </select>
+    <select name="status" class="form-select form-select-sm w-auto" aria-label="Status" onchange="this.form.submit()">
+        <option value="">Alle statuser</option>
+        @foreach (var s in RiskLists.Statuses)
+        {
+            <option value="@s" selected="@((string?)ViewBag.StatusFilter == s)">@s</option>
+        }
+    </select>
+    <button class="btn btn-sm btn-outline-secondary">Søk</button>
+    <a class="btn btn-sm btn-primary" asp-action="Create">Ny risiko</a>
+    <span class="text-muted small align-self-center ms-auto">@Model.Count risikoer</span>
+</form>
+
+<div class="plan-layout d-flex gap-3">
+    <div class="flex-grow-1" style="min-width:0;overflow-x:auto">
+        <table class="table table-sm table-hover table-striped align-middle small">
+            <thead>
+            <tr><th>ID</th><th>Hendelse/risiko</th><th>Kategori</th><th>Område</th><th>Anlegg</th><th class="text-end">S</th><th class="text-end">K</th><th class="text-end">Score</th><th>Prioritet</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr class="@(r.Id == selectedId ? "table-active" : "")" data-risk-id="@r.Id" style="cursor:pointer">
+                    <td class="text-nowrap"><a asp-action="Index" asp-route-id="@r.Id" asp-route-q="@ViewBag.Query" asp-route-category="@ViewBag.CategoryFilter" asp-route-area="@ViewBag.AreaFilter" asp-route-status="@ViewBag.StatusFilter">@r.Code</a></td>
+                    <td>@r.Title</td>
+                    <td>@r.Category?.Name</td>
+                    <td>@r.AreaText</td>
+                    <td>@r.Facility</td>
+                    <td class="text-end">@r.Probability</td>
+                    <td class="text-end">@r.Consequence</td>
+                    <td class="text-end">@(r.Score?.ToString() ?? "–")</td>
+                    <td>@if (r.Priority is { } p) { <span class="badge @PriorityClass(p)">@p</span> } else { <span class="text-muted">Ikke vurdert</span> }</td>
+                    <td>@r.Status</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <aside id="risk-detail" class="border-start ps-3 @(ViewBag.Selected is null ? "d-none" : "")" style="width:28rem;flex:0 0 28rem">
+        @if (ViewBag.Selected is RiskItem selected)
+        {
+            <partial name="_Details" model="selected" />
+        }
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('tr[data-risk-id]').forEach(function (row) {
+            row.addEventListener('click', function (e) {
+                if (e.target.closest('a')) return;
+                var id = row.dataset.riskId;
+                fetch('@Url.Action("Details", "Risk")?id=' + id)
+                    .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+                    .then(function (html) {
+                        var p = document.getElementById('risk-detail');
+                        p.innerHTML = html;
+                        p.classList.remove('d-none');
+                        document.querySelectorAll('tr.table-active').forEach(function (t) { t.classList.remove('table-active'); });
+                        row.classList.add('table-active');
+                        history.replaceState(null, '', '?id=' + id);
+                    });
+            });
+        });
+    </script>
+}

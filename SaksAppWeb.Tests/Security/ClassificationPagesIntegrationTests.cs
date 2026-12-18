@@ -197,4 +197,59 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         var eventPage = WebUtility.HtmlDecode(await admin.GetStringAsync($"/CaseEvents/Edit/{avvik}"));
         Assert.Contains(code, eventPage);                                       // event -> plan item
     }
+
+    [Fact]
+    public async Task RiskRegister_CanBeCreatedAndEdited_ByMembers_DeletedOnlyByAdmins_AndShowsLinksToThePlan()
+    {
+        var (member, _) = await _factory.CreateLoggedInClientAsync(Email(), "Passord1!", isApproved: true, isAdmin: false);
+        int categoryId; int planId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SaksAppWeb.Data.ApplicationDbContext>();
+            var cat = new SaksAppWeb.Models.ClassificationValue { Dimension = "category", Name = "Kat " + Guid.NewGuid().ToString("N")[..6] };
+            db.ClassificationValues.Add(cat);
+            var next = (await db.RiskItems.IgnoreQueryFilters().Select(r => r.Code).ToListAsync()).Select(c => int.Parse(c[2..])).DefaultIfEmpty(0).Max() + 1;
+            var plan = new SaksAppWeb.Models.PlanItem { Code = "V-" + Random.Shared.Next(1000, 9999), Title = "Plan til risiko", RiskRef = $"R-{next:000}" };
+            db.PlanItems.Add(plan);
+            await db.SaveChangesAsync();
+            categoryId = cat.Id; planId = plan.Id;
+        }
+
+        var form = await member.GetStringAsync("/Risk/Create");
+        var create = await member.PostAsync("/Risk/Create", new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("__RequestVerificationToken", PentestWebApplicationFactory.ExtractAntiForgeryToken(form)),
+            new KeyValuePair<string, string>("Title", "Eksempelrisiko fra test"),
+            new KeyValuePair<string, string>("CategoryId", categoryId.ToString()),
+            new KeyValuePair<string, string>("Probability", "2"),
+            new KeyValuePair<string, string>("Consequence", "3"),
+            new KeyValuePair<string, string>("Status", "Åpen"),
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, create.StatusCode);
+        var location = create.Headers.Location!.ToString();
+        var id = int.Parse(System.Text.RegularExpressions.Regex.Match(location, @"(\d+)$").Value);
+
+        var page = WebUtility.HtmlDecode(await member.GetStringAsync(location));
+        Assert.Contains("Eksempelrisiko fra test", page);
+        Assert.Contains("6 (Høy)", page);
+
+        // a member cannot delete
+        var edit = await member.GetStringAsync($"/Risk/Edit/{id}");
+        var denied = await member.PostAsync($"/Risk/Delete/{id}", new FormUrlEncodedContent(new[]
+            { new KeyValuePair<string, string>("__RequestVerificationToken", PentestWebApplicationFactory.ExtractAntiForgeryToken(edit)) }));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        // a category is required
+        var bad = await member.PostAsync($"/Risk/Edit/{id}", new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("__RequestVerificationToken", PentestWebApplicationFactory.ExtractAntiForgeryToken(edit)),
+            new KeyValuePair<string, string>("Title", "Uten kategori"), new KeyValuePair<string, string>("Status", "Åpen"),
+        }));
+        Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
+        Assert.Contains("Velg én kategori", WebUtility.HtmlDecode(await bad.Content.ReadAsStringAsync()));
+
+        // the new risk got the code the plan item names, so the text became a link
+        var panel = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Details/{planId}"));
+        Assert.Contains($"/Risk/Index/{id}", panel);
+    }
 }

@@ -61,6 +61,7 @@ public class PlanController : Controller
         _db.PlanItems.AsNoTracking()
             .Include(x => x.Areas).ThenInclude(a => a.ClassificationValue)
             .Include(x => x.Events).ThenInclude(e => e.CaseEvent)
+            .Include(x => x.Risks).ThenInclude(r => r.RiskItem)
             .Include(x => x.DependsOn).ThenInclude(d => d.DependsOnPlanItem)
             .Include(x => x.RequiredBy).ThenInclude(d => d.PlanItem)
             .FirstOrDefaultAsync(x => x.Id == id, ct);

@@ -1,0 +1,28 @@
+@model SaksAppWeb.Services.RiskImportResult
+@{
+    ViewData["Title"] = "Importresultat";
+}
+<h1 class="h3 mb-3">Importresultat</h1>
+
+@if (!Model.Ok)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+    <a class="btn btn-outline-secondary" asp-controller="RiskImport" asp-action="Index">Tilbake</a>
+}
+else
+{
+    <div class="alert alert-success">Importen er gjennomført.</div>
+    <table class="table table-sm w-auto">
+        <tr><td>Risikoer opprettet</td><td class="text-end">@Model.Created</td></tr>
+        <tr><td>Overskrevet</td><td class="text-end">@Model.Updated</td></tr>
+        <tr><td>Eksisterende latt stå</td><td class="text-end">@Model.SkippedExisting</td></tr>
+        <tr><td>Koblinger til plan-rader (nye)</td><td class="text-end">@Model.PlanLinks</td></tr>
+        <tr><td>Verdier opprettet i listene</td><td class="text-end">@Model.ValuesCreated</td></tr>
+    </table>
+    @if (Model.Warnings.Count > 0)
+    {
+        <h2 class="h5">Advarsler</h2>
+        <ul>@foreach (var w in Model.Warnings) { <li>@w</li> }</ul>
+    }
+    <a class="btn btn-primary" asp-controller="Risk" asp-action="Index">Se risikoregisteret</a>
+}

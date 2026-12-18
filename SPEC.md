@@ -368,7 +368,7 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 **Risk register (future)**
 - Risks are anticipated avvik, assessed by probability × consequence → severity. Each risk has
   exactly **one** Kategori. Follow-up is planned tiltak, which belong in the Vedlikeholdsplan.
-  Not yet specified
+  See "Risk register details" below
 - Known avvik are handled in the avvik/tiltak register and are not repeated in the risk register.
   Both registers use the same Kategori list, so the open avvik relevant to a risk can be found by
   category
@@ -384,6 +384,31 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   regular filter changes and humidity monitoring. (2) It runs noisily: residents above are
   disturbed, for instance at night. Kategori *Støyforurensning*, lower consequence; measures are
   a timer and checking with the residents affected. These are two risks, not one
+
+**Risk register details**
+- Page `/Risk` (menu: Risikoregister): table on the left, detail panel folding in from the right (like the
+  Vedlikeholdsplan). Filters: free-text search, Kategori, Område (matches along the tree), Status. Default
+  order is highest score first, then ID. The page carries a collapsible help text with the dehumidifier
+  example above
+- A risk has: ID (`R-nnn`, imported as is; new risks get the next number), Hendelse/risiko (title),
+  **one** Kategori (the shared Kategori list), one or more Område (tree), Anlegg (free text, as in the
+  plan), Eksisterende barrierer/tiltak, Dokumentasjon, Sannsynlighet 1–3 (3 = high), Konsekvens 1–3
+  (3 = life and health or major damage), Tiltak som skal vurderes, Ansvarlig (text), Frist (date),
+  Status (Åpen, Pågår, Lukket), Kilde/henvisning, Sist vurdert (date), Kommentar
+- Risikoscore = Sannsynlighet × Konsekvens (empty = "Ikke vurdert" until both are set). Prioritet is
+  derived from the score: 6 or more Høy, 3 or more Middels, otherwise Lav. Neither is stored or edited
+- Any approved user can create and edit risks; only an admin can delete one (soft delete)
+- Links: a plan item links to zero or more risks. The plan's `Risiko-ref` text (`R-001, R-014`) is kept
+  and, for every code that exists in the register, also stored as a link. Imports of either side re-link,
+  so the order of the two imports does not matter. Links show in the plan item's detail panel and in the
+  risk's detail panel
+- Import of the register (one-time): admin-only `/RiskImport`, sheet `2 Risiko` of the internal-control
+  workbook, columns found by header text, dry run first, same rules as the other imports (in memory only,
+  one transaction, existing IDs left alone unless overwrite is chosen). Unknown Kategori and Område
+  names are listed and only created if ticked. Score and Prioritet in the sheet are ignored (derived);
+  the review columns `Endring (forslag)` and `Begrunnelse (forslag)` are ignored, except that a
+  merge note (`Slås sammen med R-nnn`) is reported as a warning. Sannsynlighet/Konsekvens outside 1–3
+  are reported and left empty
 
 **Vedlikeholdsplan**
 - A year-based maintenance plan of **plan items**: a separate record type, never a `CaseEvent`

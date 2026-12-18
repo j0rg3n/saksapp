@@ -369,7 +369,7 @@ public class PlanImportService
         int? AreaId(string name) => areaValues.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase))?.Id;
 
         var codes = plan.Items.Select(i => i.Code).ToList();
-        var existing = (await _db.PlanItems.Include(p => p.Areas).Include(p => p.Events).Include(p => p.DependsOn)
+        var existing = (await _db.PlanItems.Include(p => p.Areas).Include(p => p.Events).Include(p => p.Risks).Include(p => p.DependsOn)
             .Where(p => codes.Contains(p.Code)).ToListAsync(ct)).ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
 
         int created = 0, updated = 0, skippedExisting = 0;
@@ -384,7 +384,8 @@ public class PlanImportService
                 if (!overwrite) { skippedExisting++; continue; }
                 item = found; updated++;
                 _db.PlanItemAreas.RemoveRange(item.Areas); _db.PlanItemEvents.RemoveRange(item.Events); _db.PlanItemDependencies.RemoveRange(item.DependsOn);
-                item.Areas.Clear(); item.Events.Clear(); item.DependsOn.Clear();
+                _db.PlanItemRisks.RemoveRange(item.Risks);
+                item.Areas.Clear(); item.Events.Clear(); item.DependsOn.Clear(); item.Risks.Clear();
             }
             else
             {
@@ -417,6 +418,7 @@ public class PlanImportService
                     deps++;
                 }
         await _db.SaveChangesAsync(ct);
+        await RiskLinker.RelinkAsync(_db, ct);
 
         await tx.CommitAsync(ct);
         return new(true, null, created, updated, skippedExisting, deps, plan.Items.Where(i => touched.Contains(i.Code)).Sum(i => i.EventIds.Count), areasCreated, warnings);

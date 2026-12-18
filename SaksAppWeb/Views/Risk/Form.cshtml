@@ -1,0 +1,74 @@
+@using SaksAppWeb.Models
+@model SaksAppWeb.Models.ViewModels.RiskFormVm
+@{
+    var creating = Model.Id == 0;
+    ViewData["Title"] = creating ? "Ny risiko" : $"Rediger {Model.Code}";
+}
+<h1 class="h3">@ViewData["Title"]</h1>
+<form method="post" style="max-width:48rem">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    @if (!creating) { <p class="text-muted">ID: @Model.Code</p> }
+
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="CategoryId" class="form-label">Kategori (én)</label>
+        <select asp-for="CategoryId" class="form-select w-auto">
+            <option value="">Velg…</option>
+            @foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name@(c.IsActive ? "" : " (inaktiv)")</option> }
+        </select>
+        <span asp-validation-for="CategoryId" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Område (ett eller flere; en mappe betyr alt i den)</label>
+        <div class="border rounded p-2" style="max-height:14rem;overflow:auto">
+            @foreach (var a in Model.Areas)
+            {
+                <div style="padding-left:@(a.Depth * 1.25)rem">
+                    <label class="@(a.IsFolder ? "fw-bold" : "")">
+                        <input type="checkbox" name="AreaIds" value="@a.Id" checked="@Model.AreaIds.Contains(a.Id)" /> @a.Name
+                    </label>
+                </div>
+            }
+        </div>
+        <span asp-validation-for="AreaIds" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Facility" class="form-label">Anlegg</label>
+        <input asp-for="Facility" class="form-control" />
+    </div>
+    <div class="mb-3"><label asp-for="Barriers" class="form-label">Eksisterende barrierer/tiltak</label><textarea asp-for="Barriers" class="form-control" rows="3"></textarea></div>
+    <div class="mb-3"><label asp-for="Documentation" class="form-label">Dokumentasjon</label><textarea asp-for="Documentation" class="form-control" rows="2"></textarea></div>
+    <div class="row mb-3">
+        <div class="col-auto">
+            <label asp-for="Probability" class="form-label">Sannsynlighet (1–3, 3 = høy)</label>
+            <select asp-for="Probability" class="form-select"><option value="">Ikke vurdert</option><option>1</option><option>2</option><option>3</option></select>
+            <span asp-validation-for="Probability" class="text-danger"></span>
+        </div>
+        <div class="col-auto">
+            <label asp-for="Consequence" class="form-label">Konsekvens (1–3, 3 = liv og helse)</label>
+            <select asp-for="Consequence" class="form-select"><option value="">Ikke vurdert</option><option>1</option><option>2</option><option>3</option></select>
+            <span asp-validation-for="Consequence" class="text-danger"></span>
+        </div>
+    </div>
+    <p class="small text-muted">Score og prioritet regnes ut av sannsynlighet × konsekvens.</p>
+    <div class="mb-3"><label asp-for="ActionsToConsider" class="form-label">Tiltak som skal vurderes</label><textarea asp-for="ActionsToConsider" class="form-control" rows="3"></textarea></div>
+    <div class="row mb-3">
+        <div class="col-auto"><label asp-for="Responsible" class="form-label">Ansvarlig</label><input asp-for="Responsible" class="form-control" /></div>
+        <div class="col-auto"><label asp-for="Deadline" class="form-label">Frist</label><input asp-for="Deadline" type="date" class="form-control" /></div>
+        <div class="col-auto">
+            <label asp-for="Status" class="form-label"></label>
+            <select asp-for="Status" class="form-select">@foreach (var s in RiskLists.Statuses) { <option value="@s" selected="@(Model.Status == s)">@s</option> }</select>
+        </div>
+        <div class="col-auto"><label asp-for="LastAssessed" class="form-label">Sist vurdert</label><input asp-for="LastAssessed" type="date" class="form-control" /></div>
+    </div>
+    <div class="mb-3"><label asp-for="Source" class="form-label">Kilde/henvisning</label><textarea asp-for="Source" class="form-control" rows="2"></textarea></div>
+    <div class="mb-3"><label asp-for="Comment" class="form-label">Kommentar</label><textarea asp-for="Comment" class="form-control" rows="2"></textarea></div>
+
+    <button class="btn btn-primary" type="submit">Lagre</button>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-id="@(creating ? null : Model.Id)">Avbryt</a>
+</form>

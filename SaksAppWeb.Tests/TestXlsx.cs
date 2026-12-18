@@ -123,4 +123,25 @@ public static class TestXlsx
 
     public static byte[] PlanBook(params IReadOnlyList<Cell?>[] rows) =>
         Build("Vedlikeholdsplan", new[] { (IReadOnlyList<Cell?>)PlanHeader.Select(h => (Cell?)new Str(h)).ToList() }.Concat(rows).ToList());
+
+    // --- The risk register ---------------------------------------------------------------------------------
+
+    public static readonly string[] RiskHeader =
+    [
+        "ID", "Område", "Anlegg", "Hendelse/risiko", "Kategori", "Eksisterende barrierer/tiltak", "Dokumentasjon", "Sannsynlighet (1-3)",
+        "Konsekvens (1-3)", "Risikoscore", "Prioritet", "Tiltak som skal vurderes.\nNB: eksempel", "Ansvarlig", "Frist", "Status",
+        "Kilde/henvisning", "Sist vurdert", "Kommentar", "Endring (forslag)", "Begrunnelse (forslag)",
+    ];
+
+    public static IReadOnlyList<Cell?> RiskRow(string code, string title = "Eksempelrisiko", string? area = "Kjeller", string? category = "Brann",
+        double? probability = 2, double? consequence = 3, string? status = "Åpen", string? change = null, string? lastAssessed = null, string? comment = null)
+    {
+        Cell? S(string? v) => v is null ? null : new Str(v);
+        Cell? N(double? v) => v is null ? null : new Num(v.Value);
+        return [S(code), S(area), S("Elektrisk"), S(title), S(category), S("Informasjon til beboere"), null, N(probability), N(consequence), null, null,
+            S("Kontrollregime"), S("Styret"), null, S(status), S("Kapittel 3"), S(lastAssessed), S(comment), S(change), null];
+    }
+
+    public static byte[] RiskBook(params IReadOnlyList<Cell?>[] rows) =>
+        Build("2 Risiko", new[] { (IReadOnlyList<Cell?>)RiskHeader.Select(h => (Cell?)new Str(h)).ToList() }.Concat(rows).ToList());
 }
