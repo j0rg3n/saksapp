@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Same image the local `docker compose --profile test run --rm test` uses (fonts for the PDF tests).
+      - name: Build test image
+        run: docker build -f Dockerfile.tests -t saksapp-test .
+      - name: Run tests
+        run: docker run --rm saksapp-test

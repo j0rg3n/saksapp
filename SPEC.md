@@ -750,6 +750,12 @@ All major entities support soft delete (IsDeleted, DeletedAt, DeletedByUserId).
   (`rw`/`ro`); and the file count and total size of `Backups/`.
 - It never contains SQL parameters or any case content.
 - Throttled to one snapshot per minute; suppressed occurrences are counted in the next one.
+- **Backup source connection** (#26): the snapshot reads the database through its own connection with
+  `Mode=ReadOnly`, `Cache=Private` and `Pooling=false`, never inheriting `Cache=Shared` or pooling from
+  the app's connection string. With the inherited settings the read-only handle could be shared with
+  the app's writers, which then failed with "attempt to write a readonly database". Regression test:
+  `DatabaseBackupSharedCacheTests`, which runs in a serial collection because the SQLite pool is
+  process-wide.
 - Capturing must never throw or slow the failing request noticeably; every section is guarded.
 
 ### Testing

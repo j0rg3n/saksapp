@@ -6,6 +6,7 @@ using Xunit;
 
 namespace SaksAppWeb.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public class SqliteWriteFailureDiagnosticsTests : IDisposable
 {
     private readonly string _root;

@@ -15,8 +15,9 @@ There is no local dotnet. Everything goes through Docker.
    ```bash
    docker compose --profile test run --rm test
    ```
-   If new `.cs` files were added to `SaksAppWeb.Tests`, rebuild the test image first with
-   `docker compose --profile test build test --no-cache`, or the new files are not picked up.
+   After adding or changing test files, rebuild the test image first with
+   `docker compose --profile test build test` (the layer cache is invalidated by changed files;
+   `--no-cache` is not needed).
 3. **Refresh the running container** once the build succeeds:
    ```bash
    docker compose up -d --force-recreate

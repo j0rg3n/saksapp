@@ -197,9 +197,14 @@ public sealed class DatabaseBackupExecutor : IDatabaseBackupExecutor
 
     private async Task WriteSnapshotAsync(string snapshotPath, CancellationToken ct)
     {
+        // The app's connection string uses Cache=Shared and pooling. Inheriting either made this
+        // read-only handle shareable with the app's writers, which then failed with "attempt to write
+        // a readonly database" (#26). Private cache and no pooling keep the snapshot connection to itself.
         var srcCs = new SqliteConnectionStringBuilder(_connectionString)
         {
-            Mode = SqliteOpenMode.ReadOnly
+            Mode = SqliteOpenMode.ReadOnly,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false
         }.ToString();
 
         // Pooling off so the file handle is released as soon as we dispose — we read it back

@@ -65,7 +65,7 @@ else
                               data-code="@i.Code" data-title="@i.Title" data-area="@i.Area" data-facility="@i.Facility" data-type="@i.MeasureType"
                               data-by="@i.PerformedBy" data-trigger="@i.Trigger" data-last="@i.LastPerformedYear"
                               data-interval="@(i.IntervalCount is > 0 ? $"{i.IntervalCount} {PlanLists.UnitLabel(i.IntervalUnit, i.IntervalCount.Value)}" : "")"
-                              data-next="@i.NextYear" data-cost="@Money(seg.Cost)" data-per="@(i.CostPerTime?.ToString("0.##"))"
+                              data-next="@i.NextYear" data-cost="@Money(seg.Cost)" data-per="@(i.CostPerTime is null ? "" : Money(i.CostPerTime.Value))"
                               data-year="@year.Year" data-total="@Money(year.Total)" data-href="@Url.Action("Index", "Plan", new { id = i.Id })" style="cursor:pointer" />
                     }
                     @Html.Raw($"<text x=\"{F(x + barW / 2)}\" y=\"{H - B + 14}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#495057\">{year.Year}</text>")

@@ -9,6 +9,7 @@ using Xunit;
 
 namespace SaksAppWeb.Tests.Services;
 
+[Collection(SqlitePoolCollection.Name)]
 public class DatabaseBackupExecutorTests : IDisposable
 {
     private readonly string _root;

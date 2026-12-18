@@ -13,6 +13,7 @@ namespace SaksAppWeb.Tests.Services;
 /// read-only, pooled connection built from it. Production then reported "attempt to write a
 /// readonly database" on ordinary writes shortly after a backup, with plenty of disk free.
 /// </summary>
+[Collection(SqlitePoolCollection.Name)]
 public class DatabaseBackupSharedCacheTests : IDisposable
 {
     private readonly string _root;
