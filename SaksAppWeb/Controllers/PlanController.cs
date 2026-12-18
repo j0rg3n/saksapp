@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SaksAppWeb.Data;
 using SaksAppWeb.Models;
+using SaksAppWeb.Services;
 
 namespace SaksAppWeb.Controllers;
 
@@ -19,17 +20,16 @@ public class PlanController : Controller
     /// <summary>Table of plan items. With <paramref name="id"/> the detail panel opens beside it.</summary>
     public async Task<IActionResult> Index(int? id, string? q, CancellationToken ct = default)
     {
-        var query = _db.PlanItems.AsNoTracking().AsQueryable();
+        // Filtered in memory: SQLite's LIKE is case-insensitive for ASCII only (not æ, ø, å), and a
+        // plan has a few hundred rows at most.
+        var items = await _db.PlanItems.AsNoTracking().OrderBy(x => x.Code).ToListAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(q))
         {
             q = q.Trim();
-            query = query.Where(x => x.Code.Contains(q) || x.Title.Contains(q) ||
-                                     (x.Area != null && x.Area.Contains(q)) ||
-                                     (x.Facility != null && x.Facility.Contains(q)));
+            bool Has(string? v) => v != null && v.Contains(q, StringComparison.OrdinalIgnoreCase);
+            items = items.Where(x => Has(x.Code) || Has(x.Title) || Has(x.Area) || Has(x.Facility)).ToList();
         }
-
-        var items = await query.OrderBy(x => x.Code).ToListAsync(ct);
 
         ViewBag.Query = q;
         ViewBag.SelectedId = id;
@@ -51,4 +51,18 @@ public class PlanController : Controller
             .Include(x => x.DependsOn).ThenInclude(d => d.DependsOnPlanItem)
             .Include(x => x.RequiredBy).ThenInclude(d => d.PlanItem)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    /// <summary>Year-by-year cost as stacked bars, one segment per plan item.</summary>
+    public async Task<IActionResult> Cost(int? from, int? to, CancellationToken ct = default)
+    {
+        var items = await _db.PlanItems.AsNoTracking().ToListAsync(ct);
+        var settings = await _db.PlanSettings.AsNoTracking().FirstOrDefaultAsync(ct);
+
+        var start = Math.Clamp(from ?? DateTime.UtcNow.Year + 1, 2000, 2200);
+        var end = Math.Clamp(to ?? start + 29, start, Math.Min(start + 60, 2260));
+
+        ViewBag.PriceYear = settings?.PriceYear;
+        ViewBag.Skipped = items.Count(i => !PlanCostService.InChart(i));
+        return View(PlanCostService.Yearly(items, start, end));
+    }
 }

@@ -8,6 +8,10 @@
 }
 
 <h1 class="h3">Vedlikeholdsplan</h1>
+<ul class="nav nav-tabs mb-2">
+    <li class="nav-item"><a class="nav-link active" asp-action="Index">Tabell</a></li>
+    <li class="nav-item"><a class="nav-link" asp-action="Cost">Kostnad per år</a></li>
+</ul>
 <form method="get" class="d-flex gap-2 mb-2">
     <input name="q" value="@ViewBag.Query" class="form-control form-control-sm w-auto" placeholder="Søk i ID, tiltak, område, anlegg" />
     <button class="btn btn-sm btn-outline-secondary">Søk</button>

@@ -49,6 +49,22 @@ public class PlanControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Index_Search_IsCaseInsensitive_IncludingNorwegianLetters()
+    {
+        var i = Add("V-001", "Rehabilitering av ÅPNING");
+        i.Area = "Ørnen";
+        await _db.SaveChangesAsync();
+        Add("V-002", "Annet");
+        var c = new PlanController(_db);
+
+        foreach (var q in new[] { "åpning", "ØRNEN", "v-001" })
+        {
+            var r = Assert.IsType<List<PlanItem>>(Assert.IsType<ViewResult>(await c.Index(null, q)).Model);
+            Assert.Equal("V-001", Assert.Single(r).Code);
+        }
+    }
+
+    [Fact]
     public async Task Index_WithId_LoadsSelectedForPanel()
     {
         var item = Add("V-001", "Eksempel");
@@ -76,5 +92,21 @@ public class PlanControllerTests : IDisposable
     public async Task Details_UnknownId_IsNotFound()
     {
         Assert.IsType<NotFoundResult>(await new PlanController(_db).Details(999));
+    }
+
+    [Fact]
+    public async Task Cost_ReturnsYearsWithSegments_AndCountsItemsLeftOut()
+    {
+        var a = Add("V-001", "Med kostnad"); a.NextYear = 2028; a.CostPerTime = 100; a.IntervalCount = 2; a.IntervalUnit = PlanLists.UnitYears;
+        var b = Add("V-002", "Uten kostnad"); b.NextYear = 2028;
+        await _db.SaveChangesAsync();
+
+        var c = new PlanController(_db);
+        var years = Assert.IsAssignableFrom<IReadOnlyList<SaksAppWeb.Services.PlanYearCost>>(
+            Assert.IsType<ViewResult>(await c.Cost(2027, 2031)).Model);
+
+        Assert.Equal(new[] { 2027, 2028, 2029, 2030, 2031 }, years.Select(y => y.Year));
+        Assert.Equal(new[] { 0m, 100m, 0m, 100m, 0m }, years.Select(y => y.Total));
+        Assert.Equal(1, (int)c.ViewBag.Skipped);
     }
 }

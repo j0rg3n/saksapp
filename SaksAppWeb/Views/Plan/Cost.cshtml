@@ -1,0 +1,113 @@
+@using SaksAppWeb.Models
+@using SaksAppWeb.Services
+@model IReadOnlyList<PlanYearCost>
+@{
+    ViewData["Title"] = "Kostnad per år";
+    int? priceYear = ViewBag.PriceYear as int?;
+    var max = Model.Count == 0 ? 0m : Model.Max(y => y.Total);
+
+    // Round the axis up to 1, 2 or 5 x 10^n so the gridlines are readable.
+    decimal Nice(decimal v)
+    {
+        if (v <= 0) return 1;
+        var p = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)v)));
+        foreach (var m in new[] { 1m, 2m, 5m, 10m }) if (v <= m * p) return m * p;
+        return 10 * p;
+    }
+    var axisMax = Nice(max);
+
+    const int W = 1100, H = 420, L = 70, R = 10, T = 10, B = 40;
+    var plotW = W - L - R; var plotH = H - T - B;
+    var slot = Model.Count == 0 ? 1.0 : (double)plotW / Model.Count;
+    var barW = slot * 0.78;
+
+    // One colour per Område, so the stacks can be read by area; items in the same area are split by white lines.
+    var palette = new[] { "#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2", "#edc948", "#b07aa1", "#9c755f", "#bab0ac", "#ff9da7" };
+    var areas = Model.SelectMany(y => y.Segments).Select(s => s.Item.Area ?? "(uten område)").Distinct().OrderBy(a => a).ToList();
+    string Color(PlanItem i) => palette[areas.IndexOf(i.Area ?? "(uten område)") % palette.Length];
+    string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    string Money(decimal d) => d.ToString("N0", new System.Globalization.CultureInfo("nb-NO"));
+}
+
+<h1 class="h3">Kostnad per år</h1>
+<ul class="nav nav-tabs mb-2">
+    <li class="nav-item"><a class="nav-link" asp-action="Index">Tabell</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-action="Cost">Kostnad per år</a></li>
+</ul>
+<p class="small text-muted">
+    Tusen kr@(priceYear is null ? "" : $", {priceYear}-priser"). Viser tiltak med kostnad og «Neste år»; andelseier-tiltak er utelatt.
+    @ViewBag.Skipped av planens rader mangler kostnad, år eller utføres av andelseier og vises ikke i grafen.
+</p>
+
+@if (max == 0)
+{
+    <p class="text-muted">Ingen kostnader å vise.</p>
+}
+else
+{
+    <div id="plan-chart" class="position-relative">
+        <svg viewBox="0 0 @W @H" class="w-100" role="img" aria-label="Kostnad per år, stablet per tiltak">
+            @for (var g = 0; g <= 5; g++)
+            {
+                var v = axisMax * g / 5; var y = T + plotH - (double)(v / axisMax) * plotH;
+                <line x1="@L" x2="@(W - R)" y1="@F(y)" y2="@F(y)" stroke="#dee2e6" />
+                @Html.Raw($"<text x=\"{L - 6}\" y=\"{F(y + 4)}\" text-anchor=\"end\" font-size=\"11\" fill=\"#6c757d\">{Money(v)}</text>")
+            }
+            @for (var yi = 0; yi < Model.Count; yi++)
+            {
+                var year = Model[yi]; var x = L + yi * slot + (slot - barW) / 2; var acc = 0m;
+                <g>
+                    @foreach (var seg in year.Segments)
+                    {
+                        var h = (double)(seg.Cost / axisMax) * plotH; var top = T + plotH - (double)((acc + seg.Cost) / axisMax) * plotH; acc += seg.Cost;
+                        var i = seg.Item;
+                        <rect class="plan-seg" x="@F(x)" y="@F(top)" width="@F(barW)" height="@F(h)" fill="@Color(i)" stroke="#fff" stroke-width="0.7"
+                              data-code="@i.Code" data-title="@i.Title" data-area="@i.Area" data-facility="@i.Facility" data-type="@i.MeasureType"
+                              data-by="@i.PerformedBy" data-trigger="@i.Trigger" data-last="@i.LastPerformedYear"
+                              data-interval="@(i.IntervalCount is > 0 ? $"{i.IntervalCount} {PlanLists.UnitLabel(i.IntervalUnit, i.IntervalCount.Value)}" : "")"
+                              data-next="@i.NextYear" data-cost="@Money(seg.Cost)" data-per="@(i.CostPerTime?.ToString("0.##"))"
+                              data-year="@year.Year" data-total="@Money(year.Total)" data-href="@Url.Action("Index", "Plan", new { id = i.Id })" style="cursor:pointer" />
+                    }
+                    @Html.Raw($"<text x=\"{F(x + barW / 2)}\" y=\"{H - B + 14}\" text-anchor=\"middle\" font-size=\"10\" fill=\"#495057\">{year.Year}</text>")
+                </g>
+            }
+        </svg>
+        <div id="plan-tip" class="position-absolute bg-white border rounded shadow-sm p-2 small d-none" style="pointer-events:none;z-index:10;max-width:22rem"></div>
+    </div>
+    <div class="small mt-2">
+        @foreach (var a in areas)
+        {
+            <span class="me-3"><span style="display:inline-block;width:.8em;height:.8em;background:@palette[areas.IndexOf(a) % palette.Length]"></span> @a</span>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var tip = document.getElementById('plan-tip'), box = document.getElementById('plan-chart');
+            if (!tip) return;
+            function esc(s) { var d = document.createElement('div'); d.textContent = s || '–'; return d.innerHTML; }
+            document.querySelectorAll('.plan-seg').forEach(function (r) {
+                var d = r.dataset;
+                r.addEventListener('mousemove', function (e) {
+                    tip.innerHTML = '<strong>' + esc(d.code) + '</strong> ' + esc(d.title) +
+                        '<br>' + esc(d.area) + ' / ' + esc(d.facility) +
+                        '<br>' + esc(d.type) + ' · ' + esc(d.by) +
+                        '<br>Trigger: ' + esc(d.trigger) +
+                        '<br>Sist utført: ' + esc(d.last) + ' · Intervall: ' + esc(d.interval) + ' · Neste år: ' + esc(d.next) +
+                        '<br>Kostnad per gang: ' + esc(d.per) +
+                        '<hr class="my-1"><strong>' + esc(d.year) + ':</strong> ' + esc(d.cost) + ' av ' + esc(d.total) + ' (tusen kr)';
+                    var b = box.getBoundingClientRect();
+                    tip.classList.remove('d-none');
+                    var x = e.clientX - b.left + 14, y = e.clientY - b.top + 14;
+                    if (x + tip.offsetWidth > b.width) x = e.clientX - b.left - tip.offsetWidth - 14;
+                    tip.style.left = Math.max(0, x) + 'px'; tip.style.top = y + 'px';
+                    r.setAttribute('opacity', '.75');
+                });
+                r.addEventListener('mouseleave', function () { tip.classList.add('d-none'); r.removeAttribute('opacity'); });
+                r.addEventListener('click', function () { location.href = d.href; });
+            });
+        })();
+    </script>
+}
