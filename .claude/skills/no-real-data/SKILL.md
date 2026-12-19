@@ -17,6 +17,14 @@ commit messages is public too.
 - **Real places and organisations** — addresses, companies, housing units, production hostnames.
 - **Real case text** — case titles, body text, comments, quotes, and attachment file names.
 
+## Accepted exceptions (decided by the project owner)
+
+- **Git commit author identity.** Commits carry the owner's real name and email, as is standard for GitHub work.
+  This is Git metadata and is accepted; do not rewrite history over it.
+- **The dehumidifier risk example** (in SPEC.md and the Risk register's help text). It originates from the owner's
+  co-op but is general enough to be harmless. Keep it as is. This exception covers that one example only; do not
+  copy other register rows, plan items or avvik text into the repo.
+
 ## Where this applies
 
 Tests and fixtures, sample/seed data, code comments, XML doc comments, SPEC.md, LAYOUTS.md, commit

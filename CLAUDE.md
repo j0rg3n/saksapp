@@ -23,6 +23,9 @@ Task workflows live in `.claude/skills/`:
 - **Before any ad-hoc fix or change**: update SPEC.md and the GitHub issue first, then implement.
 - Make local commits for major changes, referencing the issue. Do not push unless explicitly requested.
 - Deploy only after the pre-deployment review findings are fixed or explicitly accepted.
+- **The owner runs deploys.** Claude prepares the release (tests, pre-deploy review, a migration dry run on a copy of
+  a fresh production backup, the deploy commands) but does not run `deployment/deploy-upcloud.sh` or touch the VM
+  beyond read-only checks. Pushing to GitHub is for the record only; the deploy builds from the local tree.
 
 ## Project Structure
 
