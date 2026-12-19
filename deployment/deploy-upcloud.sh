@@ -26,10 +26,17 @@ fi
 echo "Transferring image to VM..."
 docker save saksappweb:latest | gzip | ssh ${VM_HOST} "gunzip | docker load"
 
-# 2. Transfer docker-compose.yml and the proxy config
-echo "Transferring docker-compose.yml and Caddyfile..."
-scp "$(dirname "$0")/../docker-compose.yml" ${VM_HOST}:${VM_PATH}/
-scp "$(dirname "$0")/../Caddyfile" ${VM_HOST}:${VM_PATH}/
+# 2. docker-compose.yml and Caddyfile are deliberately NOT copied. The working copies carry local-only edits for a
+# shared proxy that must not reach this VM, and the committed versions have not changed since the VM's copies were
+# installed. Set SYNC_PROXY_CONFIG=1 to ship the files as committed in HEAD (never the working tree).
+if [ "${SYNC_PROXY_CONFIG:-0}" = "1" ]; then
+    echo "Transferring docker-compose.yml and Caddyfile from HEAD..."
+    for f in docker-compose.yml Caddyfile; do
+        git -C "$(dirname "$0")/.." show "HEAD:$f" | ssh ${VM_HOST} "cat > ${VM_PATH}/$f"
+    done
+else
+    echo "Leaving docker-compose.yml and Caddyfile on the VM untouched (SYNC_PROXY_CONFIG=1 to ship them from HEAD)."
+fi
 
 # 2b. Credentials are NOT synced by default: the VM keeps its own copy, and pushing a local directory over
 # it can silently replace working secrets with a stub. Opt in with SYNC_AUTH=1; the prod directory must
