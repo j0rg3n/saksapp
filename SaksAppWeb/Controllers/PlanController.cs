@@ -133,6 +133,10 @@ public class PlanController : Controller
         if (vm.IntervalCount is not null && !PlanLists.IntervalUnits.Contains(vm.IntervalUnit ?? ""))
             ModelState.AddModelError(nameof(vm.IntervalUnit), "Velg enhet for intervallet.");
 
+        if (!string.IsNullOrWhiteSpace(vm.Facility) && vm.Facility != current.Facility
+            && !await _db.ClassificationValues.AnyAsync(v => v.Dimension == ClassificationDimensions.Facility && v.IsActive && v.Name == vm.Facility, ct))
+            ModelState.AddModelError(nameof(vm.Facility), "Velg et anlegg fra listen (en administrator legger til nye under «Lister»).");
+
         var areaIds = vm.AreaIds.Distinct().ToList();
         if (areaIds.Count > 0 && await _db.ClassificationValues.CountAsync(v => areaIds.Contains(v.Id) && v.Dimension == ClassificationDimensions.Area, ct) != areaIds.Count)
             ModelState.AddModelError(nameof(vm.AreaIds), "Ukjent område.");
@@ -152,6 +156,8 @@ public class PlanController : Controller
             .OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
         var folders = areas.Where(v => v.ParentId != null).Select(v => v.ParentId!.Value).ToHashSet();
         vm.Areas = ClassificationTree.Flatten(areas).Select(x => new ClassificationOption(x.Value.Id, x.Value.Name, x.Value.IsActive, x.Depth, folders.Contains(x.Value.Id))).ToList();
+        vm.Facilities = await _db.ClassificationValues.AsNoTracking().Where(v => v.Dimension == ClassificationDimensions.Facility && v.IsActive)
+            .OrderBy(v => v.SortOrder).ThenBy(v => v.Name).Select(v => v.Name).ToListAsync(ct);
         vm.MeasureTypes = await _db.PlanItems.AsNoTracking().Where(p => p.MeasureType != null).Select(p => p.MeasureType!).Distinct().OrderBy(t => t).ToListAsync(ct);
     }
 

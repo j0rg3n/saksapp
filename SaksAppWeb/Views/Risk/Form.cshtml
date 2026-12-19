@@ -25,10 +25,10 @@
     </div>
     <div class="mb-3">
         <label class="form-label">Område (ett eller flere; en mappe betyr alt i den)</label>
-        <div class="border rounded p-2" style="max-height:14rem;overflow:auto">
+        <div class="border rounded p-2" style="max-height:14rem;overflow:auto" data-area-tree>
             @foreach (var a in Model.Areas)
             {
-                <div style="padding-left:@(a.Depth * 1.25)rem">
+                <div style="padding-left:@(a.Depth * 1.25)rem" data-depth="@a.Depth">
                     <label class="@(a.IsFolder ? "fw-bold" : "")">
                         <input type="checkbox" name="AreaIds" value="@a.Id" checked="@Model.AreaIds.Contains(a.Id)" /> @a.Name
                     </label>

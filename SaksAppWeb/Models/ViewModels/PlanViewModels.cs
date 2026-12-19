@@ -34,5 +34,6 @@ public class PlanFormVm
     public string? Comment { get; set; }
 
     public IReadOnlyList<ClassificationOption> Areas { get; set; } = Array.Empty<ClassificationOption>();
+    public IReadOnlyList<string> Facilities { get; set; } = Array.Empty<string>();
     public IReadOnlyList<string> MeasureTypes { get; set; } = Array.Empty<string>();
 }

@@ -23,10 +23,10 @@
                 {
                     <div class="form-text">Ingen verdier ennå. En administrator legger dem til under «Lister».</div>
                 }
-                <div style="max-height:@(dim == ClassificationDimensions.Area ? "24rem" : "14rem");overflow:auto">
+                <div style="max-height:@(dim == ClassificationDimensions.Area ? "24rem" : "14rem");overflow:auto" @(dim == ClassificationDimensions.Area ? "data-area-tree" : null)>
                     @foreach (var opt in options)
                     {
-                        <div class="form-check" style="margin-left:@(opt.Depth * 1.25)rem">
+                        <div class="form-check" style="margin-left:@(opt.Depth * 1.25)rem" data-depth="@opt.Depth">
                             <input class="form-check-input" type="checkbox" id="@(dim)-@opt.Id" name="@Model.FieldFor(dim)" value="@opt.Id" @(selected.Contains(opt.Id) ? "checked" : null) />
                             <label class="form-check-label @(opt.IsActive ? "" : "text-muted") @(opt.IsFolder ? "fw-semibold" : "")" for="@(dim)-@opt.Id">@opt.Name@(opt.IsActive ? "" : " (deaktivert)")</label>
                         </div>

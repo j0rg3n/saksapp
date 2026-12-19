@@ -134,7 +134,7 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         Assert.True(page.IndexOf(folder) < page.IndexOf(child) && page.IndexOf(child) < page.IndexOf(other)); // tree order
 
         var edit = WebUtility.HtmlDecode(await admin.GetStringAsync("/CaseEvents/Create?category=avvik"));
-        Assert.Matches($"margin-left:1.25rem\">\\s*<input[^>]*id=\"area-{childId}\"", edit); // the child is indented under the folder
+        Assert.Matches($"margin-left:1.25rem\" data-depth=\"1\">\\s*<input[^>]*id=\"area-{childId}\"", edit); // the child is indented under the folder
 
         // Moving the folder into its own child is refused; moving the child elsewhere works
         page = await Post("Reparent", ("id", folderId.ToString()), ("dimension", "area"), ("parentId", childId.ToString()));
@@ -279,6 +279,9 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         var badTrigger = await Post(("Trigger", "Noe annet"));
         Assert.Equal(HttpStatusCode.OK, badTrigger.StatusCode);
         Assert.Contains("Velg en trigger fra listen", WebUtility.HtmlDecode(await badTrigger.Content.ReadAsStringAsync()));
+        // Anlegg must come from the list
+        var badFacility = await Post(("Facility", "Finnes ikke"));
+        Assert.Contains("Velg et anlegg fra listen", WebUtility.HtmlDecode(await badFacility.Content.ReadAsStringAsync()));
         // unknown dependency and self-dependency are refused
         var badDep = await Post(("DependsOn", "V-0"));
         Assert.Contains("Ukjent plan-ID", WebUtility.HtmlDecode(await badDep.Content.ReadAsStringAsync()));

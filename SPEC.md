@@ -472,7 +472,8 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 *Editing plan items*
 - Any approved user can edit a plan item from a "Rediger" button in the detail panel (same pattern as the risk
   register); the ID cannot be changed. Creating and deleting plan items is not part of this step.
-- Editable: Tiltak, Område (tree, one or more), Anlegg, Tiltakstype, Utføres av and Trigger (the fixed lists; a
+- Editable: Tiltak, Område (tree, one or more), Anlegg (a dropdown of the Anlegg list; a value already on the item that
+  is not in the list is kept and marked until changed), Tiltakstype, Utføres av and Trigger (the fixed lists; a
   value already on the item that is not in the list is kept and shown until changed), Prioritet 1–4, Foreslått
   leverandør, Sist utført, Intervall (count + unit), Neste år, Kostnad per gang, Kostnadsgrunnlag, Risiko-ref,
   Må utføres etter (plan IDs, comma separated; unknown IDs, the item itself and duplicates are rejected) and
@@ -482,6 +483,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
 - A blank Neste år is computed from Sist utført + Intervall (never earlier than the next plan year) when both
   are known, as in the import; otherwise it stays blank and the item is left out of the cost chart.
 - The detail panel stays in view while the table scrolls, and its X hides it.
+- Område pickers (events, plan items, risks): ticking a folder shows everything under it as implicitly ticked (ticked,
+  greyed out, not submitted, tooltip names the folder); a folder that is not ticked but has ticked descendants shows
+  the indeterminate dash. Unticking the folder restores the descendants' own state.
 
 *Import of the plan workbook (one-time)*
 - Admin-only page `/PlanImport`, linked from the Lister page. Upload an `.xlsx` (max 10 MB, sheet
