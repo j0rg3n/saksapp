@@ -1,0 +1,95 @@
+@using SaksAppWeb.Models
+@model SaksAppWeb.Models.ViewModels.PlanFormVm
+@{
+    ViewData["Title"] = $"Rediger {Model.Code}";
+    string? CurrentOutsideList(string? value, IEnumerable<string> list) => !string.IsNullOrWhiteSpace(value) && !list.Contains(value) ? value : null;
+}
+<h1 class="h3">@ViewData["Title"]</h1>
+<form method="post" style="max-width:48rem">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <p class="text-muted">ID: @Model.Code</p>
+
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <textarea asp-for="Title" class="form-control" rows="2"></textarea>
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Område (ett eller flere; en mappe betyr alt i den)</label>
+        <div class="border rounded p-2" style="max-height:14rem;overflow:auto">
+            @foreach (var a in Model.Areas)
+            {
+                <div style="padding-left:@(a.Depth * 1.25)rem">
+                    <label class="@(a.IsFolder ? "fw-bold" : "")">
+                        <input type="checkbox" name="AreaIds" value="@a.Id" checked="@Model.AreaIds.Contains(a.Id)" /> @a.Name
+                    </label>
+                </div>
+            }
+        </div>
+        <span asp-validation-for="AreaIds" class="text-danger"></span>
+    </div>
+    <div class="row mb-3">
+        <div class="col-md-6"><label asp-for="Facility" class="form-label">Anlegg</label><input asp-for="Facility" class="form-control" /></div>
+        <div class="col-md-6">
+            <label asp-for="MeasureType" class="form-label">Tiltakstype</label>
+            <input asp-for="MeasureType" class="form-control" list="measure-types" />
+            <datalist id="measure-types">@foreach (var t in Model.MeasureTypes) { <option value="@t"></option> }</datalist>
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <label asp-for="PerformedBy" class="form-label">Utføres av</label>
+            <select asp-for="PerformedBy" class="form-select">
+                <option value="">–</option>
+                @foreach (var v in PlanLists.PerformedBy) { <option value="@v" selected="@(Model.PerformedBy == v)">@v</option> }
+                @if (CurrentOutsideList(Model.PerformedBy, PlanLists.PerformedBy) is { } other) { <option value="@other" selected>@other (ikke i listen)</option> }
+            </select>
+            <span asp-validation-for="PerformedBy" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Trigger" class="form-label">Trigger</label>
+            <select asp-for="Trigger" class="form-select">
+                <option value="">–</option>
+                @foreach (var v in PlanLists.Triggers) { <option value="@v" selected="@(Model.Trigger == v)">@v</option> }
+                @if (CurrentOutsideList(Model.Trigger, PlanLists.Triggers) is { } other) { <option value="@other" selected>@other (ikke i listen)</option> }
+            </select>
+            <span asp-validation-for="Trigger" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-auto">
+            <label asp-for="Priority" class="form-label">Prioritet (1–4)</label>
+            <select asp-for="Priority" class="form-select"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option></select>
+            <span asp-validation-for="Priority" class="text-danger"></span>
+        </div>
+        <div class="col"><label asp-for="SuggestedSupplier" class="form-label">Foreslått leverandør</label><input asp-for="SuggestedSupplier" class="form-control" /></div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-auto"><label asp-for="LastPerformedYear" class="form-label">Sist utført (år)</label><input asp-for="LastPerformedYear" type="number" class="form-control" style="width:8rem" /><span asp-validation-for="LastPerformedYear" class="text-danger"></span></div>
+        <div class="col-auto"><label asp-for="IntervalCount" class="form-label">Intervall</label><input asp-for="IntervalCount" type="number" class="form-control" style="width:7rem" /><span asp-validation-for="IntervalCount" class="text-danger"></span></div>
+        <div class="col-auto">
+            <label asp-for="IntervalUnit" class="form-label">Enhet</label>
+            <select asp-for="IntervalUnit" class="form-select">
+                <option value="@PlanLists.UnitYears" selected="@(Model.IntervalUnit is null or PlanLists.UnitYears)">år</option>
+                <option value="@PlanLists.UnitMonths" selected="@(Model.IntervalUnit == PlanLists.UnitMonths)">måneder</option>
+                <option value="@PlanLists.UnitWeeks" selected="@(Model.IntervalUnit == PlanLists.UnitWeeks)">uker</option>
+            </select>
+            <span asp-validation-for="IntervalUnit" class="text-danger"></span>
+        </div>
+        <div class="col-auto"><label asp-for="NextYear" class="form-label">Neste år</label><input asp-for="NextYear" type="number" class="form-control" style="width:8rem" /><span asp-validation-for="NextYear" class="text-danger"></span></div>
+    </div>
+    <p class="small text-muted">Tomt «Neste år» regnes ut fra sist utført + intervall når begge er oppgitt. Uten «Neste år» og kostnad vises tiltaket ikke i kostnadsgrafen.</p>
+    <div class="row mb-3">
+        <div class="col-auto"><label asp-for="CostPerTime" class="form-label">Kostnad per gang (tusen kr)</label><input asp-for="CostPerTime" type="number" step="any" class="form-control" style="width:10rem" /><span asp-validation-for="CostPerTime" class="text-danger"></span></div>
+        <div class="col"><label asp-for="CostBasis" class="form-label">Kostnadsgrunnlag</label><input asp-for="CostBasis" class="form-control" /></div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-md-6"><label asp-for="RiskRef" class="form-label">Risiko-ref (R-001, R-014)</label><input asp-for="RiskRef" class="form-control" /></div>
+        <div class="col-md-6"><label asp-for="DependsOn" class="form-label">Må utføres etter (plan-ID-er)</label><input asp-for="DependsOn" class="form-control" /><span asp-validation-for="DependsOn" class="text-danger"></span></div>
+    </div>
+    <div class="mb-3"><label asp-for="Comment" class="form-label">Kommentar</label><textarea asp-for="Comment" class="form-control" rows="4"></textarea></div>
+
+    <button class="btn btn-primary" type="submit">Lagre</button>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-id="@Model.Id">Avbryt</a>
+</form>

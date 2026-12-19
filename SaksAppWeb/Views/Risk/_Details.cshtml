@@ -5,7 +5,7 @@
 }
 <div class="d-flex justify-content-between align-items-start">
     <h2 class="h5">@Model.Code <span class="fw-normal">@Model.Title</span></h2>
-    <a asp-action="Index" class="btn-close" aria-label="Lukk"></a>
+    <button type="button" class="btn-close" data-close-detail aria-label="Lukk"></button>
 </div>
 <p>
     <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">Rediger</a>

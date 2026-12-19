@@ -58,7 +58,7 @@
         </table>
     </div>
 
-    <aside id="plan-detail" class="plan-detail border-start ps-3 @(ViewBag.Selected is null ? "d-none" : "")" style="width:28rem;flex:0 0 28rem">
+    <aside id="plan-detail" class="plan-detail border-start ps-3 @(ViewBag.Selected is null ? "d-none" : "")" style="width:28rem;flex:0 0 28rem;position:sticky;top:.5rem;align-self:flex-start;max-height:calc(100vh - 1rem);overflow-y:auto">
         @if (ViewBag.Selected is PlanItem selected)
         {
             <partial name="_Details" model="selected" />
@@ -84,6 +84,14 @@
                         history.replaceState(null, '', '?id=' + id);
                     });
             });
+        });
+
+        // The X hides the panel (also when it was loaded by a row click) and drops the selection from the URL.
+        document.getElementById('plan-detail').addEventListener('click', function (e) {
+            if (!e.target.closest('[data-close-detail]')) return;
+            this.classList.add('d-none');
+            document.querySelectorAll('tr.table-active').forEach(function (t) { t.classList.remove('table-active'); });
+            var u = new URL(location.href); u.searchParams.delete('id'); history.replaceState(null, '', u.pathname.replace(/\/Index\/\d+$/, '') + u.search);
         });
     </script>
 }

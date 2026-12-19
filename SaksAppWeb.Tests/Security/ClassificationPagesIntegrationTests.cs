@@ -252,4 +252,47 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         var panel = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Details/{planId}"));
         Assert.Contains($"/Risk/Index/{id}", panel);
     }
+
+    [Fact]
+    public async Task PlanItem_CanBeEditedByMembers_ValidatesChoices_KeepsUnlistedValues_AndComputesNextYear()
+    {
+        var (member, _) = await _factory.CreateLoggedInClientAsync(Email(), "Passord1!", isApproved: true, isAdmin: false);
+        int planId; string code; string otherCode;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SaksAppWeb.Data.ApplicationDbContext>();
+            code = "V-" + Random.Shared.Next(1000, 4999); otherCode = "V-" + Random.Shared.Next(5000, 9999);
+            var plan = new SaksAppWeb.Models.PlanItem { Code = code, Title = "Eksempeltiltak", Trigger = "Gammel tekst", PerformedBy = "Styret" };
+            db.PlanItems.Add(plan); db.PlanItems.Add(new SaksAppWeb.Models.PlanItem { Code = otherCode, Title = "Annet tiltak" });
+            await db.SaveChangesAsync();
+            planId = plan.Id;
+        }
+
+        var page = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Edit/{planId}"));
+        Assert.Contains("Gammel tekst (ikke i listen)", page);          // an unmatched value is kept visible
+        var token = PentestWebApplicationFactory.ExtractAntiForgeryToken(page);
+
+        Task<HttpResponseMessage> Post(params (string, string)[] fields) => member.PostAsync($"/Plan/Edit/{planId}", new FormUrlEncodedContent(
+            new[] { ("__RequestVerificationToken", token), ("Title", "Eksempeltiltak") }.Concat(fields).Select(f => new KeyValuePair<string, string>(f.Item1, f.Item2))));
+
+        // a trigger outside the fixed list is refused when it differs from the current one
+        var badTrigger = await Post(("Trigger", "Noe annet"));
+        Assert.Equal(HttpStatusCode.OK, badTrigger.StatusCode);
+        Assert.Contains("Velg en trigger fra listen", WebUtility.HtmlDecode(await badTrigger.Content.ReadAsStringAsync()));
+        // unknown dependency and self-dependency are refused
+        var badDep = await Post(("DependsOn", "V-0"));
+        Assert.Contains("Ukjent plan-ID", WebUtility.HtmlDecode(await badDep.Content.ReadAsStringAsync()));
+        var self = await Post(("DependsOn", code));
+        Assert.Contains("kan ikke vente på seg selv", WebUtility.HtmlDecode(await self.Content.ReadAsStringAsync()));
+
+        var ok = await Post(("Trigger", "Ved behov"), ("PerformedBy", "Leverandør"), ("DependsOn", otherCode), ("LastPerformedYear", "2020"),
+            ("IntervalCount", "5"), ("IntervalUnit", "years"), ("CostPerTime", "12,5"), ("Priority", "3"));
+        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
+
+        var panel = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Details/{planId}"));
+        Assert.Contains("Ved behov", panel);
+        Assert.Contains(otherCode, panel);
+        Assert.Contains("5 år", panel);
+        Assert.Matches(@"Neste år</dt><dd class=""col-7"">20\d\d", panel);   // computed from last performed + interval
+    }
 }

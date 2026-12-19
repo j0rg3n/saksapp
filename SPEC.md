@@ -469,6 +469,20 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   excluded; items **without a cost are left out of the chart only**. Cash, fund and loans come in
   a later iteration
 
+*Editing plan items*
+- Any approved user can edit a plan item from a "Rediger" button in the detail panel (same pattern as the risk
+  register); the ID cannot be changed. Creating and deleting plan items is not part of this step.
+- Editable: Tiltak, Område (tree, one or more), Anlegg, Tiltakstype, Utføres av and Trigger (the fixed lists; a
+  value already on the item that is not in the list is kept and shown until changed), Prioritet 1–4, Foreslått
+  leverandør, Sist utført, Intervall (count + unit), Neste år, Kostnad per gang, Kostnadsgrunnlag, Risiko-ref,
+  Må utføres etter (plan IDs, comma separated; unknown IDs, the item itself and duplicates are rejected) and
+  Kommentar.
+- Saving a Risiko-ref re-links plan items to risks (links are only added, never removed, as in the imports).
+  Avvik/tiltak links are not edited here; they are managed from the event's own page.
+- A blank Neste år is computed from Sist utført + Intervall (never earlier than the next plan year) when both
+  are known, as in the import; otherwise it stays blank and the item is left out of the cost chart.
+- The detail panel stays in view while the table scrolls, and its X hides it.
+
 *Import of the plan workbook (one-time)*
 - Admin-only page `/PlanImport`, linked from the Lister page. Upload an `.xlsx` (max 10 MB, sheet
   `Vedlikeholdsplan`), read the dry-run report, then apply. The upload is held in memory for 30 minutes

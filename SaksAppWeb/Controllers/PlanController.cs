@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SaksAppWeb.Data;
 using SaksAppWeb.Models;
+using SaksAppWeb.Models.ViewModels;
 using SaksAppWeb.Services;
 
 namespace SaksAppWeb.Controllers;
@@ -65,6 +66,94 @@ public class PlanController : Controller
             .Include(x => x.DependsOn).ThenInclude(d => d.DependsOnPlanItem)
             .Include(x => x.RequiredBy).ThenInclude(d => d.PlanItem)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public async Task<IActionResult> Edit(int id, CancellationToken ct = default)
+    {
+        var p = await _db.PlanItems.AsNoTracking().Include(x => x.Areas).Include(x => x.DependsOn).ThenInclude(d => d.DependsOnPlanItem)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return NotFound();
+        var vm = new PlanFormVm
+        {
+            Id = p.Id, Code = p.Code, Title = p.Title, AreaIds = p.Areas.Select(a => a.ClassificationValueId).ToList(), Facility = p.Facility,
+            MeasureType = p.MeasureType, PerformedBy = p.PerformedBy, Trigger = p.Trigger, Priority = p.Priority, SuggestedSupplier = p.SuggestedSupplier,
+            LastPerformedYear = p.LastPerformedYear, IntervalCount = p.IntervalCount, IntervalUnit = p.IntervalUnit, NextYear = p.NextYear,
+            CostPerTime = p.CostPerTime, CostBasis = p.CostBasis, RiskRef = p.RiskRef, Comment = p.Comment,
+            DependsOn = string.Join(", ", p.DependsOn.Select(d => d.DependsOnPlanItem.Code).OrderBy(c => c)),
+        };
+        await LoadOptions(vm, ct);
+        return View("Form", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, PlanFormVm vm, CancellationToken ct = default)
+    {
+        var item = await _db.PlanItems.Include(x => x.Areas).Include(x => x.DependsOn).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (item is null) return NotFound();
+        vm.Id = id; vm.Code = item.Code;
+        var dependencies = await ValidateAsync(vm, item, ct);
+        if (!ModelState.IsValid) { await LoadOptions(vm, ct); return View("Form", vm); }
+
+        Apply(item, vm, dependencies);
+        if (item.NextYear is null)
+        {
+            var priceYear = (await _db.PlanSettings.AsNoTracking().FirstOrDefaultAsync(ct))?.PriceYear ?? DateTime.UtcNow.Year;
+            item.NextYear = PlanCostService.ComputeNextYear(item, priceYear + 1);
+        }
+        await _db.SaveChangesAsync(ct);
+        await RiskLinker.RelinkAsync(_db, ct);
+        return RedirectToAction(nameof(Index), new { id });
+    }
+
+    private static void Apply(PlanItem item, PlanFormVm vm, List<int> dependencies)
+    {
+        string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        item.Title = vm.Title.Trim(); item.Facility = Clean(vm.Facility); item.MeasureType = Clean(vm.MeasureType); item.PerformedBy = Clean(vm.PerformedBy);
+        item.Trigger = Clean(vm.Trigger); item.Priority = vm.Priority; item.SuggestedSupplier = Clean(vm.SuggestedSupplier);
+        item.LastPerformedYear = vm.LastPerformedYear; item.NextYear = vm.NextYear; item.CostPerTime = vm.CostPerTime; item.CostBasis = Clean(vm.CostBasis);
+        item.RiskRef = Clean(vm.RiskRef); item.Comment = Clean(vm.Comment);
+        item.IntervalCount = vm.IntervalCount; item.IntervalUnit = vm.IntervalCount is null ? null : vm.IntervalUnit;
+
+        var want = vm.AreaIds.Distinct().ToHashSet();
+        foreach (var gone in item.Areas.Where(a => !want.Contains(a.ClassificationValueId)).ToList()) item.Areas.Remove(gone);
+        foreach (var areaId in want.Where(a => item.Areas.All(x => x.ClassificationValueId != a))) item.Areas.Add(new PlanItemArea { ClassificationValueId = areaId });
+
+        var deps = dependencies.ToHashSet();
+        foreach (var gone in item.DependsOn.Where(d => !deps.Contains(d.DependsOnPlanItemId)).ToList()) item.DependsOn.Remove(gone);
+        foreach (var dep in deps.Where(d => item.DependsOn.All(x => x.DependsOnPlanItemId != d))) item.DependsOn.Add(new PlanItemDependency { DependsOnPlanItemId = dep });
+    }
+
+    /// <summary>Checks the choices; returns the ids of the plan items named in "Må utføres etter".</summary>
+    private async Task<List<int>> ValidateAsync(PlanFormVm vm, PlanItem current, CancellationToken ct)
+    {
+        // A value already on the item stays valid even if it is not in the fixed list (an unmatched import value).
+        if (!string.IsNullOrWhiteSpace(vm.Trigger) && !PlanLists.Triggers.Contains(vm.Trigger) && vm.Trigger != current.Trigger)
+            ModelState.AddModelError(nameof(vm.Trigger), "Velg en trigger fra listen.");
+        if (!string.IsNullOrWhiteSpace(vm.PerformedBy) && !PlanLists.PerformedBy.Contains(vm.PerformedBy) && vm.PerformedBy != current.PerformedBy)
+            ModelState.AddModelError(nameof(vm.PerformedBy), "Velg fra listen.");
+        if (vm.IntervalCount is not null && !PlanLists.IntervalUnits.Contains(vm.IntervalUnit ?? ""))
+            ModelState.AddModelError(nameof(vm.IntervalUnit), "Velg enhet for intervallet.");
+
+        var areaIds = vm.AreaIds.Distinct().ToList();
+        if (areaIds.Count > 0 && await _db.ClassificationValues.CountAsync(v => areaIds.Contains(v.Id) && v.Dimension == ClassificationDimensions.Area, ct) != areaIds.Count)
+            ModelState.AddModelError(nameof(vm.AreaIds), "Ukjent område.");
+
+        var codes = (vm.DependsOn ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(c => c.ToUpperInvariant()).Distinct().ToList();
+        var found = await _db.PlanItems.AsNoTracking().Where(p => codes.Contains(p.Code)).Select(p => new { p.Id, p.Code }).ToListAsync(ct);
+        var missing = codes.Where(c => found.All(f => f.Code != c)).ToList();
+        if (missing.Count > 0) ModelState.AddModelError(nameof(vm.DependsOn), "Ukjent plan-ID: " + string.Join(", ", missing));
+        if (codes.Contains(current.Code.ToUpperInvariant())) ModelState.AddModelError(nameof(vm.DependsOn), "Et tiltak kan ikke vente på seg selv.");
+        return found.Select(f => f.Id).ToList();
+    }
+
+    private async Task LoadOptions(PlanFormVm vm, CancellationToken ct)
+    {
+        var areas = await _db.ClassificationValues.AsNoTracking().Where(v => v.Dimension == ClassificationDimensions.Area && (v.IsActive || vm.AreaIds.Contains(v.Id)))
+            .OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
+        var folders = areas.Where(v => v.ParentId != null).Select(v => v.ParentId!.Value).ToHashSet();
+        vm.Areas = ClassificationTree.Flatten(areas).Select(x => new ClassificationOption(x.Value.Id, x.Value.Name, x.Value.IsActive, x.Depth, folders.Contains(x.Value.Id))).ToList();
+        vm.MeasureTypes = await _db.PlanItems.AsNoTracking().Where(p => p.MeasureType != null).Select(p => p.MeasureType!).Distinct().OrderBy(t => t).ToListAsync(ct);
+    }
 
     /// <summary>Year-by-year cost as stacked bars, one segment per plan item.</summary>
     public async Task<IActionResult> Cost(int? from, int? to, CancellationToken ct = default)
