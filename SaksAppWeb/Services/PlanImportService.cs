@@ -83,8 +83,9 @@ public static class PlanSheetParser
             var code = Text(id);
             if (code is null || !Regex.IsMatch(code, @"^V-\d+$", RegexOptions.IgnoreCase))
             {
-                // A mistyped or missing ID on a row that has data is a problem; a note under the table (no title) is not
-                if (Text(title) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code ?? "(tom)"}» er ikke en gyldig plan-ID (forventet V-nnn).");
+                // A mistyped or missing ID on a row that looks like a plan row is a problem; sum rows and notes under the
+                // table carry only text in the title column and are ignored
+                if (Text(title) is not null && (Text(area) ?? Text(facility) ?? Text(type) ?? Text(by) ?? Text(trigger)) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code ?? "(tom)"}» er ikke en gyldig plan-ID (forventet V-nnn).");
                 continue;
             }
 

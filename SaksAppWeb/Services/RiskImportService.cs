@@ -73,7 +73,8 @@ public static class RiskSheetParser
             var code = Text(id);
             if (code is null || !Regex.IsMatch(code, @"^R-\d+$", RegexOptions.IgnoreCase))
             {
-                if (Text(title) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code ?? "(tom)"}» er ikke en gyldig risiko-ID (forventet R-nnn).");
+                // Only a row that looks like a risk row is a problem; notes under the table are ignored
+                if (Text(title) is not null && (Text(category) ?? Text(area) ?? Text(prob) ?? Text(cons)) is not null) result.Problems.Add($"Rad {row.RowNumber}: «{code ?? "(tom)"}» er ikke en gyldig risiko-ID (forventet R-nnn).");
                 continue;
             }
             var (dl, dlProblem) = Date(sheet, Cell(deadline));

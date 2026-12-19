@@ -39,6 +39,15 @@ public class PlanSheetParserTests
     }
 
     [Fact]
+    public void SumRowsAndNotesUnderTheTable_AreIgnored()
+    {
+        var sum = PlanRow("V-001", title: "Sum per år", area: null, facility: null, type: null, by: null, trigger: null).ToList(); sum[0] = null;
+        var result = Parse(PlanBook(PlanRow("V-001"), sum));
+        Assert.Empty(result.Problems);
+        Assert.Single(result.Rows);
+    }
+
+    [Fact]
     public void InvalidIdAndMissingColumns_AreProblems()
     {
         Assert.Contains(Parse(PlanBook(PlanRow("X-1"))).Problems, p => p.Contains("X-1"));
