@@ -286,13 +286,14 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         Assert.Contains("kan ikke vente på seg selv", WebUtility.HtmlDecode(await self.Content.ReadAsStringAsync()));
 
         var ok = await Post(("Trigger", "Ved behov"), ("PerformedBy", "Leverandør"), ("DependsOn", otherCode), ("LastPerformedYear", "2020"),
-            ("IntervalCount", "5"), ("IntervalUnit", "years"), ("CostPerTime", "12,5"), ("Priority", "3"));
+            ("IntervalCount", "5"), ("IntervalUnit", "years"), ("CostPerTime", "12.5"), ("Priority", "3"));
         Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
 
         var panel = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Details/{planId}"));
         Assert.Contains("Ved behov", panel);
         Assert.Contains(otherCode, panel);
         Assert.Contains("5 år", panel);
+        Assert.Contains("12.5 tusen kr", panel);
         Assert.Matches(@"Neste år</dt><dd class=""col-7"">20\d\d", panel);   // computed from last performed + interval
     }
 }
