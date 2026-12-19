@@ -128,14 +128,14 @@ public class PlanImportServiceTests : IDisposable
     {
         var plan = await _svc.PlanAsync(Sheet(
             PlanRow("V-001", by: "Dugnad (vår)", trigger: "fordeles styremøte i januar"),
-            PlanRow("V-002", by: "Ukjent aktør", trigger: "Teira", comment: "Gammel kommentar"),
+            PlanRow("V-002", by: "Ukjent aktør", trigger: "Ukjent trigger", comment: "Gammel kommentar"),
             PlanRow("V-003", trigger: null)));
 
         var a = plan.Items.Single(i => i.Code == "V-001");
         Assert.Equal(("Dugnad vår", "Fordeles styremøte i januar"), (a.PerformedBy, a.Trigger));
         var b = plan.Items.Single(i => i.Code == "V-002");
         Assert.Null(b.PerformedBy); Assert.Null(b.Trigger);
-        Assert.Equal("Opprinnelig trigger: «Teira». Gammel kommentar", b.Comment);
+        Assert.Equal("Opprinnelig trigger: «Ukjent trigger». Gammel kommentar", b.Comment);
         Assert.Null(plan.Items.Single(i => i.Code == "V-003").Trigger); // empty means not yet decided
     }
 

@@ -60,13 +60,13 @@ public class PlanControllerTests : IDisposable
     [Fact]
     public async Task Index_Search_IsCaseInsensitive_IncludingNorwegianLetters()
     {
-        var i = Add("V-001", "Rehabilitering av ÅPNING");
-        i.Areas.Add(new PlanItemArea { ClassificationValue = AreaValue("Ørnen") });
+        var i = Add("V-001", "Eksempel ÅPNING");
+        i.Areas.Add(new PlanItemArea { ClassificationValue = AreaValue("Område Ø") });
         await _db.SaveChangesAsync();
         Add("V-002", "Annet");
         var c = new PlanController(_db);
 
-        foreach (var q in new[] { "åpning", "ØRNEN", "v-001" })
+        foreach (var q in new[] { "åpning", "OMRÅDE Ø", "v-001" })
         {
             var r = Assert.IsType<List<PlanItem>>(Assert.IsType<ViewResult>(await c.Index(null, q)).Model);
             Assert.Equal("V-001", Assert.Single(r).Code);
