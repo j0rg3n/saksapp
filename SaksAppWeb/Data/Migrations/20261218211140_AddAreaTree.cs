@@ -73,7 +73,7 @@ namespace SaksAppWeb.Data.Migrations
             [
                 ("Fellesarealer", null), ("Kjeller", "Fellesarealer"), ("Loft", "Fellesarealer"), ("Portrom", "Fellesarealer"),
                 ("Oppganger", "Fellesarealer"), ("Trapperom", "Oppganger"),
-                ("Bakgård", "Fellesarealer"), ("Søppelskur", "Bakgård"), ("Sykkelskur", "Bakgård"),
+                ("Bakgård", "Fellesarealer"), ("Søppelskur", "Bakgård"), ("Sykkelskur", "Bakgård"), ("Vaktmesterbod", "Bakgård"),
                 ("Bygningen utvendig", null), ("Tak", "Bygningen utvendig"), ("Fasade", "Bygningen utvendig"),
                 ("Leiligheter", null), ("Balkonger", "Leiligheter"),
                 ("Fortau", null), ("Eksternt", null),

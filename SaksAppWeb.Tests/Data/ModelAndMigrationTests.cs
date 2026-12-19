@@ -94,6 +94,7 @@ public class ModelAndMigrationTests : IDisposable
         Assert.Equal("Fellesarealer", Parent("Oppganger"));
         Assert.Equal("Oppganger", Parent("Trapperom"));
         Assert.Equal("Bakgård", Parent("Sykkelskur"));
+        Assert.Equal("Bakgård", Parent("Vaktmesterbod"));
         Assert.Equal("Bygningen utvendig", Parent("Tak"));
         Assert.Equal("Leiligheter", Parent("Balkonger"));
         Assert.Null(Parent("Fortau"));

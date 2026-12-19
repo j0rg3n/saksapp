@@ -328,7 +328,7 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   - Replaces the earlier flat macro value **Fellesareal (alt!)** ("all common areas"): data tagged
     with it is moved to the Fellesarealer folder when the folders are introduced
   - The initial tree (seeded by the migration; admins change it from then on): Fellesarealer › Kjeller,
-    Loft, Portrom, Oppganger › Trapperom, Bakgård › Søppelskur, Sykkelskur; Bygningen utvendig › Tak,
+    Loft, Portrom, Oppganger › Trapperom, Bakgård › Søppelskur, Sykkelskur, Vaktmesterbod; Bygningen utvendig › Tak,
     Fasade (not a place one can be in); Leiligheter › Balkonger (the andelseier's responsibility);
     Fortau; Eksternt
   - The event log and the plan table have an Område filter that matches along the tree, as above
