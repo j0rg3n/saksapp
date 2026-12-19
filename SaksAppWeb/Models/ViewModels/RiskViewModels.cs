@@ -17,7 +17,9 @@ public class RiskFormVm
 
     public List<int> AreaIds { get; set; } = new();
 
+    /// <summary>Stored as the names joined with ", " (a risk can concern several facilities).</summary>
     [MaxLength(200)] public string? Facility { get; set; }
+    public List<string> FacilityNames { get; set; } = new();
     public string? Barriers { get; set; }
     public string? Documentation { get; set; }
 
@@ -33,6 +35,9 @@ public class RiskFormVm
     public DateOnly? LastAssessed { get; set; }
     public string? Comment { get; set; }
 
+    public IReadOnlyList<FacilityOption> Facilities { get; set; } = Array.Empty<FacilityOption>();
     public IReadOnlyList<ClassificationOption> Categories { get; set; } = Array.Empty<ClassificationOption>();
     public IReadOnlyList<ClassificationOption> Areas { get; set; } = Array.Empty<ClassificationOption>();
 }
+
+public record FacilityOption(string Name, bool InList);

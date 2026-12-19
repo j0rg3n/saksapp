@@ -208,6 +208,8 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
             var db = scope.ServiceProvider.GetRequiredService<SaksAppWeb.Data.ApplicationDbContext>();
             var cat = new SaksAppWeb.Models.ClassificationValue { Dimension = "category", Name = "Kat " + Guid.NewGuid().ToString("N")[..6] };
             db.ClassificationValues.Add(cat);
+            db.ClassificationValues.Add(new SaksAppWeb.Models.ClassificationValue { Dimension = "facility", Name = "Anlegg R" });
+            db.ClassificationValues.Add(new SaksAppWeb.Models.ClassificationValue { Dimension = "facility", Name = "Anlegg S" });
             var next = (await db.RiskItems.IgnoreQueryFilters().Select(r => r.Code).ToListAsync()).Select(c => int.Parse(c[2..])).DefaultIfEmpty(0).Max() + 1;
             var plan = new SaksAppWeb.Models.PlanItem { Code = "V-" + Random.Shared.Next(1000, 9999), Title = "Plan til risiko", RiskRef = $"R-{next:000}" };
             db.PlanItems.Add(plan);
@@ -247,6 +249,18 @@ public class ClassificationPagesIntegrationTests : IClassFixture<PentestWebAppli
         }));
         Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
         Assert.Contains("Velg én kategori", WebUtility.HtmlDecode(await bad.Content.ReadAsStringAsync()));
+
+        // Anlegg: several may be ticked, but only from the list
+        Task<HttpResponseMessage> PostFacilities(params string[] names) => member.PostAsync($"/Risk/Edit/{id}", new FormUrlEncodedContent(
+            new[] { ("__RequestVerificationToken", PentestWebApplicationFactory.ExtractAntiForgeryToken(edit)), ("Title", "Eksempelrisiko fra test"),
+                    ("CategoryId", categoryId.ToString()), ("Status", "Åpen") }.Concat(names.Select(n => ("FacilityNames", n)))
+                .Select(f => new KeyValuePair<string, string>(f.Item1, f.Item2))));
+        var badFacility = await PostFacilities("Anlegg R", "Finnes ikke");
+        Assert.Contains("Velg anlegg fra listen", WebUtility.HtmlDecode(await badFacility.Content.ReadAsStringAsync()));
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFacilities("Anlegg R", "Anlegg S")).StatusCode);
+        Assert.Contains("Anlegg R, Anlegg S", WebUtility.HtmlDecode(await member.GetStringAsync($"/Risk/Details/{id}")));
+        var reopened = WebUtility.HtmlDecode(await member.GetStringAsync($"/Risk/Edit/{id}"));
+        Assert.Matches("value=\"Anlegg R\"[^>]*checked", reopened);
 
         // the new risk got the code the plan item names, so the text became a link
         var panel = WebUtility.HtmlDecode(await member.GetStringAsync($"/Plan/Details/{planId}"));

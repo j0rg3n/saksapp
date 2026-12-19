@@ -39,7 +39,13 @@
     </div>
     <div class="mb-3">
         <label asp-for="Facility" class="form-label">Anlegg</label>
-        <input asp-for="Facility" class="form-control" />
+        <div class="border rounded p-2" style="max-height:10rem;overflow:auto">
+            @foreach (var f in Model.Facilities)
+            {
+                <div><label class="@(f.InList ? "" : "text-muted")"><input type="checkbox" name="FacilityNames" value="@f.Name" checked="@Model.FacilityNames.Contains(f.Name)" /> @f.Name@(f.InList ? "" : " (ikke i listen)")</label></div>
+            }
+        </div>
+        <span asp-validation-for="Facility" class="text-danger"></span>
     </div>
     <div class="mb-3"><label asp-for="Barriers" class="form-label">Eksisterende barrierer/tiltak</label><textarea asp-for="Barriers" class="form-control" rows="3"></textarea></div>
     <div class="mb-3"><label asp-for="Documentation" class="form-label">Dokumentasjon</label><textarea asp-for="Documentation" class="form-control" rows="2"></textarea></div>

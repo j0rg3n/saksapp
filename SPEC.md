@@ -391,8 +391,9 @@ A bot is added to one or more WhatsApp groups. Incoming messages are ingested an
   order is highest score first, then ID. The page carries a collapsible help text with the dehumidifier
   example above
 - A risk has: ID (`R-nnn`, imported as is; new risks get the next number), Hendelse/risiko (title),
-  **one** Kategori (the shared Kategori list), one or more Område (tree), Anlegg (free text, as in the
-  plan), Eksisterende barrierer/tiltak, Dokumentasjon, Sannsynlighet 1–3 (3 = high), Konsekvens 1–3
+  **one** Kategori (the shared Kategori list), one or more Område (tree), Anlegg (one or more from the Anlegg
+  list, ticked in the form and stored as the names joined by commas; names already on a risk that are not in the
+  list are kept and marked until unticked, and the importer still takes the sheet text as is), Eksisterende barrierer/tiltak, Dokumentasjon, Sannsynlighet 1–3 (3 = high), Konsekvens 1–3
   (3 = life and health or major damage), Tiltak som skal vurderes, Ansvarlig (text), Frist (date),
   Status (Åpen, Pågår, Lukket), Kilde/henvisning, Sist vurdert (date), Kommentar
 - Risikoscore = Sannsynlighet × Konsekvens (empty = "Ikke vurdert" until both are set). Prioritet is

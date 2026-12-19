@@ -75,7 +75,7 @@ public class RiskController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(RiskFormVm vm, CancellationToken ct)
     {
-        await ValidateChoices(vm, ct);
+        await ValidateChoices(vm, null, ct);
         if (!ModelState.IsValid) { await LoadOptions(vm, ct); return View("Form", vm); }
 
         var item = new RiskItem { Code = await NextCodeAsync(ct) };
@@ -93,7 +93,7 @@ public class RiskController : Controller
         var vm = new RiskFormVm
         {
             Id = r.Id, Code = r.Code, Title = r.Title, CategoryId = r.CategoryId, AreaIds = r.Areas.Select(a => a.ClassificationValueId).ToList(),
-            Facility = r.Facility, Barriers = r.Barriers, Documentation = r.Documentation, Probability = r.Probability, Consequence = r.Consequence,
+            Facility = r.Facility, FacilityNames = SplitFacilities(r.Facility), Barriers = r.Barriers, Documentation = r.Documentation, Probability = r.Probability, Consequence = r.Consequence,
             ActionsToConsider = r.ActionsToConsider, Responsible = r.Responsible, Deadline = r.Deadline, Status = r.Status, Source = r.Source,
             LastAssessed = r.LastAssessed, Comment = r.Comment,
         };
@@ -107,7 +107,7 @@ public class RiskController : Controller
         var item = await _db.RiskItems.Include(x => x.Areas).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return NotFound();
         vm.Id = id; vm.Code = item.Code;
-        await ValidateChoices(vm, ct);
+        await ValidateChoices(vm, item.Facility, ct);
         if (!ModelState.IsValid) { await LoadOptions(vm, ct); return View("Form", vm); }
 
         Apply(item, vm);
@@ -129,7 +129,7 @@ public class RiskController : Controller
 
     private static void Apply(RiskItem item, RiskFormVm vm)
     {
-        item.Title = vm.Title.Trim(); item.CategoryId = vm.CategoryId; item.Facility = Clean(vm.Facility); item.Barriers = Clean(vm.Barriers);
+        item.Title = vm.Title.Trim(); item.CategoryId = vm.CategoryId; item.Facility = Clean(string.Join(", ", vm.FacilityNames.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct())); item.Barriers = Clean(vm.Barriers);
         item.Documentation = Clean(vm.Documentation); item.Probability = vm.Probability; item.Consequence = vm.Consequence;
         item.ActionsToConsider = Clean(vm.ActionsToConsider); item.Responsible = Clean(vm.Responsible); item.Deadline = vm.Deadline; item.Status = vm.Status;
         item.Source = Clean(vm.Source); item.LastAssessed = vm.LastAssessed; item.Comment = Clean(vm.Comment);
@@ -139,10 +139,18 @@ public class RiskController : Controller
         foreach (var id in want.Where(id => item.Areas.All(a => a.ClassificationValueId != id))) item.Areas.Add(new RiskArea { ClassificationValueId = id });
     }
 
+    private static List<string> SplitFacilities(string? facility) =>
+        (facility ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    private async Task ValidateChoices(RiskFormVm vm, CancellationToken ct)
+    private async Task ValidateChoices(RiskFormVm vm, string? currentFacility, CancellationToken ct)
     {
+        // Names already on the risk stay valid even if they are not in the list (unmatched import values).
+        var kept = SplitFacilities(currentFacility);
+        var listed = await _db.ClassificationValues.AsNoTracking().Where(v => v.Dimension == ClassificationDimensions.Facility && v.IsActive).Select(v => v.Name).ToListAsync(ct);
+        if (vm.FacilityNames.Any(n => !listed.Contains(n) && !kept.Contains(n)))
+            ModelState.AddModelError(nameof(vm.Facility), "Velg anlegg fra listen (en administrator legger til nye under «Lister»).");
         if (!RiskLists.Statuses.Contains(vm.Status)) ModelState.AddModelError(nameof(vm.Status), "Ugyldig status.");
         if (vm.CategoryId is { } c && !await _db.ClassificationValues.AnyAsync(v => v.Id == c && v.Dimension == ClassificationDimensions.Category, ct))
             ModelState.AddModelError(nameof(vm.CategoryId), "Ukjent kategori.");
@@ -155,6 +163,9 @@ public class RiskController : Controller
     {
         var values = await _db.ClassificationValues.AsNoTracking().Where(v => v.IsActive || v.Id == vm.CategoryId || vm.AreaIds.Contains(v.Id))
             .OrderBy(v => v.SortOrder).ThenBy(v => v.Id).ToListAsync(ct);
+        var listedFacilities = values.Where(v => v.Dimension == ClassificationDimensions.Facility && v.IsActive).Select(v => v.Name).ToList();
+        vm.Facilities = listedFacilities.Select(n => new FacilityOption(n, true))
+            .Concat(vm.FacilityNames.Where(n => !listedFacilities.Contains(n)).Distinct().Select(n => new FacilityOption(n, false))).ToList();
         vm.Categories = values.Where(v => v.Dimension == ClassificationDimensions.Category)
             .Select(v => new ClassificationOption(v.Id, v.Name, v.IsActive, 0, false)).ToList();
         var areas = values.Where(v => v.Dimension == ClassificationDimensions.Area).ToList();
